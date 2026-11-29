@@ -2,6 +2,8 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.4.1
+   - Account Tag：回覆話術中夾在中文裡的英文單詞（例如 amount、FPID）以藍色粗體標示；複製出去的文字不受影響
   v1.4.0
    - Threads 內文欄位改為所見即所得編輯器：從 Slack 複製貼上會保留超連結；輸入 [文字](網址) 自動變成連結；`程式碼` 自動套樣式；:emoji: 即時轉換
    - 編輯器下方提供「加連結／取消連結／開啟連結」按鈕；Ctrl／⌘＋點擊連結可開啟
@@ -40,7 +42,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.4.0">
+<meta name="app-version" content="v1.4.1">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -123,6 +125,8 @@ h1{font-size:44px;line-height:1.1;margin:0 0 14px;font-weight:800;letter-spacing
 .body.clickable{cursor:pointer}
 mark{background:rgba(245,143,91,.38);color:inherit;border-radius:4px;padding:0 2px}
 mark.fill{background:rgba(90,169,106,.38)}
+.reply .en{color:#1d5fd1;font-weight:700;background:rgba(29,95,209,.1);border-radius:4px;padding:0 3px}
+@media(prefers-color-scheme:dark){.reply .en{color:#8ab8ff;background:rgba(138,184,255,.16)}}
 .chip.hit{background:rgba(245,143,91,.38);color:var(--ink)}
 .vars{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:-2px 0 10px;font-size:12.5px}
 .vars .vtag{color:var(--mute);font-weight:700;word-break:break-all;margin-right:2px}
@@ -271,7 +275,7 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.4.0';
+const VERSION = 'v1.4.1';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -673,15 +677,20 @@ function tagSearch(q){   // 逗號／換行分隔的每個 TAG 各自比對，�
   return { rows:[...res.best.values()].sort((a, b) => a.s - b.s || b.i - a.i).map(v => v.row), hits:res.hits };
 }
 const subst = (text, vars) => String(text).replace(/<([^<>\n]+)>/g, (m, n) => vars[vname(n)] ? vars[vname(n)].value : m);
+const EN_RE = /([A-Za-z][A-Za-z0-9_]*(?:[-.'’][A-Za-z0-9_]+)*)/;
+function hlEn(s, q){   // 中文夾帶的英文單詞標成醒目顏色（網址不處理）；搜尋關鍵字標色照常
+  return String(s).split(/(https?:\/\/[^\s<>\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]+)/).map((seg, i) => i % 2 ? hl(seg, q)
+    : seg.split(EN_RE).map((p, j) => j % 2 ? `<span class="en">${hl(p, q)}</span>` : hl(p, q)).join('')).join('');
+}
 function fillReply(text, vars, q){   // 話術顯示：已帶入的變數值標綠色
   let out = '', last = 0, m; const rx = /<([^<>\n]+)>/g;
   while((m = rx.exec(text))){
-    out += hl(text.slice(last, m.index), q);
+    out += hlEn(text.slice(last, m.index), q);
     const v = vars[vname(m[1])];
     out += v ? `<mark class="fill">${esc(v.value)}</mark>` : hl(m[0], q);
     last = m.index + m[0].length;
   }
-  return out + hl(text.slice(last), q);
+  return out + hlEn(text.slice(last), q);
 }
 const varLine = h => `<div class="vars"><span class="vtag">${esc(h.tag)}</span>${Object.values(h.vars).map(v => `<span class="vk">${esc(v.name)}：</span><button class="chip var" data-copy="${esc(v.value)}" data-act="複製變數值" data-ref="${esc(h.tag)} / ${esc(v.name)}" title="複製${esc(v.name)}">${esc(v.value)}</button>`).join('')}</div>`;
 function formatReminders(str, excludeIds){   // 新增 TAG 時：是否符合（或等同）字典裡已有的變數格式
