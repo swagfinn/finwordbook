@@ -2,6 +2,14 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.3.1
+   - Threads 內文：保留並正確顯示 Slack 貼上的 [文字](網址) 連結；網址含括號、緊接中文標點時不會被吃進連結；`行內程式碼` 以等寬樣式顯示
+  v1.3.0
+   - Account Tag：支援帶變數的 TAG（例如 blocked-by:<user ID>），搜尋時貼上含實際值的 TAG 也能比對到
+   - 卡片顯示本次抓到的變數值（可點擊複製）；回覆話術裡的 <變數> 會自動帶入並一併複製
+   - 新增 TAG 時，若符合字典裡已有的變數格式會提醒
+   - 搜尋：整串貼上（逗號／換行分隔）時每個 TAG 各自比對，結果取聯集
+   - 所有「最近」清單改為最新的在最上面（TAG、討論串、Event、後台資料總覽；搜尋分數相同時也是新的在前）
   v1.2.0
    - Threads：內文展開後，下方出現「收合」按鈕；來源改為 Slack / Notion 圖示標籤
    - 搜尋：命中的關鍵字在結果中標色；搜尋框加 ✕ 清除鈕，Esc 也可清除
@@ -28,7 +36,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.2.0">
+<meta name="app-version" content="v1.3.1">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -110,6 +118,12 @@ h1{font-size:44px;line-height:1.1;margin:0 0 14px;font-weight:800;letter-spacing
 .body.open{display:block}
 .body.clickable{cursor:pointer}
 mark{background:rgba(245,143,91,.38);color:inherit;border-radius:4px;padding:0 2px}
+mark.fill{background:rgba(90,169,106,.38)}
+.chip.hit{background:rgba(245,143,91,.38);color:var(--ink)}
+.vars{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:-2px 0 10px;font-size:12.5px}
+.vars .vtag{color:var(--mute);font-weight:700;word-break:break-all;margin-right:2px}
+.vars .vk{color:var(--mute);font-weight:700}
+.vars .chip.var{font-family:ui-monospace,Menlo,monospace;text-align:left;word-break:break-all}
 .search input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .qx{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:var(--hi);box-shadow:var(--raise);color:var(--ink);font-size:12px;cursor:pointer;padding:0}
 .qx[hidden]{display:none}
@@ -126,6 +140,7 @@ mark{background:rgba(245,143,91,.38);color:inherit;border-radius:4px;padding:0 2
 .chipmenu svg{width:18px;height:18px;flex:none}
 #form .acts{position:sticky;bottom:0;margin:20px -32px -30px;padding:14px 32px 30px;background:var(--panel);box-shadow:0 -10px 14px -12px var(--sh);z-index:5}
 .body a{color:var(--o3);font-weight:700}
+.body code,.paper code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--hi);box-shadow:var(--inset);border-radius:6px;padding:1px 6px;word-break:break-all}
 .arrow{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:var(--panel);box-shadow:var(--raise);cursor:pointer;color:var(--ink);font-size:13px;transition:transform .2s}
 .arrow[hidden]{display:none}.arrow.up{transform:rotate(180deg)}
 .erow{display:block;width:100%;text-align:left;font:inherit;font-size:14.5px;color:var(--ink);background:var(--panel);border:0;border-radius:22px;box-shadow:var(--raise);padding:17px 24px;cursor:pointer;line-height:1.6;word-break:break-word}
@@ -244,7 +259,7 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.1';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -252,7 +267,7 @@ const GAS_KEY = '';                     // Code.gs 有設定 KEY 才需要
 const LOG_SEARCH = true;                // 不想記錄搜尋關鍵字就改成 false
 
 const MODES = {
-  tags:    { nav:'Account Tag',    short:'模式一 TAG',     title:'帳號 TAG 辭典',      desc:'帳號上的 TAG 查詢涵義工具', ph:'輸入 TAG，打開頭幾個字就會出現（例如 f）', add:'新增 TAG', what:'TAG' },
+  tags:    { nav:'Account Tag',    short:'模式一 TAG',     title:'帳號 TAG 辭典',      desc:'帳號上的 TAG 查詢涵義工具', ph:'輸入或整串貼上 TAG（含變數值也能查）', add:'新增 TAG', what:'TAG' },
   events:  { nav:'Mixpanel Event', short:'模式二 Mixpanel', title:'Mixpanel Event 速查', desc:'輸入想查的內容，系統將為你找到適合查看的 Event Name。', ph:'例如：點擊、button、v2.user.clicked', add:'新增 Event', what:'Event' },
   threads: { nav:'Threads',        short:'模式三 討論串',   title:'討論串捷徑',          desc:'快速查找討論串，並知道要 @ 哪位負責人', ph:'輸入主題或關鍵字，例如 VIP、廣告', add:'新增討論串', what:'討論串' }
 };
@@ -260,7 +275,7 @@ const MODES = {
 const T_TR = ['translation','Translation 涵義','text','套利，利用活動規則漏洞不當取得獎勵'];
 const T_RL = ['related','Related 回覆話術（選填）','area',''];
 const F = {
-  tags:      [['tag','Tag Name（多個以逗號分隔）','tagarea','fpid_phone_abuse, referral_abuse_5000'], T_TR, T_RL],
+  tags:      [['tag','Tag Name（多個以逗號分隔；變數用 <名稱>，例如 blocked-by:<user ID>）','tagarea','fpid_phone_abuse, blocked-by:<user ID>'], T_TR, T_RL],
   tagsEdit:  [['tag','Tag Name（拖曳 TAG 到右側垃圾桶可刪除；手機可長按 TAG）','chips','',{drag:true}], ['newtag','新增 TAG（選填，多個以逗號分隔）','taginput','例如：foo_abuse, bar'], T_TR, T_RL],
   tagsMerge: [['tag','Tag Name（原有，唯讀）','chips'], ['newtag','本次新增的 TAG（選填，多個以逗號分隔）','taginput','輸入要補充的 TAG'], T_TR, T_RL],
   evnew: [['event','Event Name','text','v2.user.clicked'],['info','Description 說明','text','查用戶在時間段內點了什麼'],['keywords','關鍵字（逗號分隔）','text','點, 點擊, 操作, click'],['category','Category 分類','text','帳號'],['note','Note 備註（選填）','area','適用用戶與主播']],
@@ -347,16 +362,25 @@ function flashCopied(t){   // 按鈕本身變成「✓ 已複製」，1.5 秒後
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function hl(s, q){   // 轉義後，把搜尋關鍵字用 <mark> 標色（只標「包含」的字；縮寫／錯字比對不標）
   s = String(s ?? '');
-  const toks = String(q || '').toLowerCase().split(/\s+/).map(t => t.replace(/[,，]+$/, '')).filter(Boolean);
+  const toks = String(q || '').toLowerCase().split(/[\s,，]+/).map(t => t.replace(/[,，]+$/, '')).filter(Boolean);
   if(!toks.length) return esc(s);
   const re = new RegExp('(' + toks.sort((a, b) => b.length - a.length).map(reEsc).join('|') + ')', 'gi');
   return s.split(re).map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
 }
-function rich(s, q=''){ // 內文：換行保留，[文字](網址) 與網址轉成連結，:emoji: 轉成圖示
-  return emojify(String(s||'')).split(/(\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>)\]]+)/g).map(p=>{
-    let m = p.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+const RICH_RE = /(\[[^\]\n]+\]\(https?:\/\/(?:[^()\s]|\([^()\s]*\))+\)|`[^`\n]+`|https?:\/\/[^\s<>\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]+)/g;
+function rich(s, q=''){ // 內文：保留換行；[文字](網址)、網址轉成連結；`程式碼` 等寬顯示；:emoji: 轉成圖示
+  return emojify(String(s||'')).split(RICH_RE).map(p=>{
+    let m = p.match(/^\[([^\]]+)\]\((https?:\/\/.+)\)$/);
     if(m) return `<a href="${esc(m[2])}" target="_blank" rel="noopener">${hl(m[1], q)}</a>`;
-    if(/^https?:\/\//.test(p)) return `<a href="${esc(p)}" target="_blank" rel="noopener">${hl(p, q)}</a>`;
+    m = p.match(/^`([^`]+)`$/);
+    if(m) return `<code>${hl(m[1], q)}</code>`;
+    if(/^https?:\/\//.test(p)){   // 網址結尾的標點不算網址的一部分
+      let u = p;
+      for(;;){ const c = u.slice(-1), open = (u.match(/\(/g) || []).length, close = (u.match(/\)/g) || []).length;
+        if(/[.,;:!?\]'"]/.test(c) || (c === ')' && close > open)) u = u.slice(0, -1); else break; }
+      const t = p.slice(u.length);
+      return `<a href="${esc(u)}" target="_blank" rel="noopener">${hl(u, q)}</a>${hl(t, q)}`;
+    }
     return hl(p, q);
   }).join('');
 }
@@ -433,7 +457,7 @@ function fuzzy(q, fields){ // fields: [[文字, 權重offset], ...]；回傳分�
 }
 function rank(rows, q, fn){
   if(!q) return rows;
-  return rows.map((r, i) => ({r, i, s:fuzzy(q, fn(r))})).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || a.i - b.i).map(x => x.r);
+  return rows.map((r, i) => ({r, i, s:fuzzy(q, fn(r))})).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || b.i - a.i).map(x => x.r);   // 分數相同時，新的在前
 }
 function evGroups(){
   const g = {};
@@ -442,6 +466,87 @@ function evGroups(){
 }
 const erow = (g, q='') => `<button class="erow" data-ev="${esc(g.name)}"><b>${hl(g.name, q)}</b> ｜ ${hl(g.head?.info||'', q)}</button>`;
 const notFound = what => `<div class="empty">詞典中暫無此內容，點<button class="linkbtn" data-new>＋新增 ${what}</button>嗎？</div>`;
+
+/* ---------- TAG 變數格式：<名稱> 代表一段會變動的內容（可含底線，不含空白與逗號） ---------- */
+const hasVar = t => /<[^<>,，\n]+>/.test(t);
+const vname = n => String(n).trim().toLowerCase().replace(/\s+/g, ' ');
+const shape = t => String(t).toLowerCase().replace(/<[^<>,，\n]+>/g, '<>');
+const patCache = new Map();
+function compilePat(tag){   // 'chargeback-<orderID>-<gw>惡意退款' → 可比對的正規式
+  if(patCache.has(tag)) return patCache.get(tag);
+  const names = [], rx = /<([^<>,，\n]+)>/g; let re = '', last = 0, lit0 = null, m;
+  while((m = rx.exec(tag))){
+    const lit = tag.slice(last, m.index); if(lit0 === null) lit0 = lit;
+    re += reEsc(lit) + '([^\\s,，<>]+?)'; names.push(m[1].trim()); last = m.index + m[0].length;
+  }
+  re += reEsc(tag.slice(last));
+  const o = { re:new RegExp('^' + re + '$', 'i'), names, lit0:(lit0 || '').toLowerCase() };
+  patCache.set(tag, o); return o;
+}
+function patMatch(tagItem, token){   // full：完整符合並抓出變數值；partial：變數前的固定文字已相同（還沒打完）
+  const p = compilePat(tagItem), m = p.re.exec(token);
+  if(m){
+    const vars = {};
+    p.names.forEach((n, i) => { const k = vname(n); if(!(k in vars)) vars[k] = {name:n, value:m[i + 1]}; });
+    return {full:true, vars};
+  }
+  if(p.lit0 && token.length > p.lit0.length && token.toLowerCase().startsWith(p.lit0)) return {full:false};
+  return null;
+}
+function tagSearch(q){   // 逗號／換行分隔的每個 TAG 各自比對，結果取聯集；回傳符合的資料與抓到的變數值
+  q = String(q || '').trim();
+  if(!q) return {rows:data.tags, hits:{}};
+  const run = segs => {
+    const best = new Map(), hits = {};
+    const fields = x => [...split(x.tag).map(t => [t, 0]), [x.tag, .5], [x.translation, 1.5], [x.related, 3]];
+    segs.forEach(seg => {
+      const cand = [...new Set([seg, ...seg.split(/\s+/)])].filter(Boolean);
+      // 含空白的一段：整段（每個字都要符合）有結果就照常；完全沒結果時，改成每個字各自比對（空白分隔的整串貼上）
+      const parts = (/\s/.test(seg) && !data.tags.some(x => fuzzy(seg, fields(x)) >= 0)) ? [seg, ...seg.split(/\s+/)] : [seg];
+      parts.forEach(part => data.tags.forEach((x, i) => {
+        let sc = fuzzy(part, fields(x));
+        split(x.tag).filter(hasVar).forEach(t => cand.forEach(tok => {
+          const r = patMatch(t, tok); if(!r) return;
+          const s2 = r.full ? 0 : 1.5; if(sc < 0 || s2 < sc) sc = s2;
+          if(r.full) (hits[x.id] ||= []).push({tag:t, vars:r.vars});
+        }));
+        if(sc >= 0){ const b = best.get(x.id); if(!b || sc < b.s) best.set(x.id, {row:x, i, s:sc}); }
+      }));
+    });
+    return {best, hits};
+  };
+  const segs = q.split(/[,，\n]+/).map(x => x.trim()).filter(Boolean);
+  const res = run(segs);
+  Object.keys(res.hits).forEach(id => { const seen = new Set(); res.hits[id] = res.hits[id].filter(h => { const k = h.tag + '|' + Object.values(h.vars).map(v => v.value).join('|'); if(seen.has(k)) return false; seen.add(k); return true; }); });
+  return { rows:[...res.best.values()].sort((a, b) => a.s - b.s || b.i - a.i).map(v => v.row), hits:res.hits };
+}
+const subst = (text, vars) => String(text).replace(/<([^<>\n]+)>/g, (m, n) => vars[vname(n)] ? vars[vname(n)].value : m);
+function fillReply(text, vars, q){   // 話術顯示：已帶入的變數值標綠色
+  let out = '', last = 0, m; const rx = /<([^<>\n]+)>/g;
+  while((m = rx.exec(text))){
+    out += hl(text.slice(last, m.index), q);
+    const v = vars[vname(m[1])];
+    out += v ? `<mark class="fill">${esc(v.value)}</mark>` : hl(m[0], q);
+    last = m.index + m[0].length;
+  }
+  return out + hl(text.slice(last), q);
+}
+const varLine = h => `<div class="vars"><span class="vtag">${esc(h.tag)}</span>${Object.values(h.vars).map(v => `<span class="vk">${esc(v.name)}：</span><button class="chip var" data-copy="${esc(v.value)}" data-act="複製變數值" data-ref="${esc(h.tag)} / ${esc(v.name)}" title="複製${esc(v.name)}">${esc(v.value)}</button>`).join('')}</div>`;
+function formatReminders(str, excludeIds){   // 新增 TAG 時：是否符合（或等同）字典裡已有的變數格式
+  const out = [], seen = new Set();
+  split(str).forEach(tok => data.tags.forEach(x => {
+    if(excludeIds.includes(x.id)) return;
+    split(x.tag).filter(hasVar).forEach(pt => {
+      if(tkey(pt) === tkey(tok)) return;   // 完全相同 → 交給原本的重複提示
+      let kind = '';
+      if(!hasVar(tok)){ const r = patMatch(pt, tok); if(r && r.full) kind = 'match'; }
+      else if(shape(pt) === shape(tok)) kind = 'shape';
+      const k = kind + '|' + tok + '|' + pt;
+      if(kind && !seen.has(k)){ seen.add(k); out.push({tok, pt, kind, row:x}); }
+    });
+  }));
+  return out;
+}
 
 /* ---------- 畫面 ---------- */
 function paintChrome(){
@@ -456,14 +561,26 @@ function render(){
   $('#stat').textContent = online ? 'Google Sheet 已連線' : (GAS_URL ? '離線，顯示快取' : '示範模式（資料只存在這台瀏覽器）');
   const q = $('#q').value.trim(), el = $('#list'); let html = '', n = '';
   if(mode==='tags'){
-    const r = rank(data.tags, q, x => [...split(x.tag).map(t => [t, 0]), [x.tag, .5], [x.translation, 1.5], [x.related, 3]]);
+    const ts = tagSearch(q), r = q ? ts.rows : [...data.tags].reverse().slice(0, 8);   // 沒有搜尋時：最近新增的在最上面
     if(q) n = r.length;
-    html = r.map(x=>`<article class="card">
-      <div class="chips">${split(x.tag).map(t=>`<button class="chip" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="複製 TAG">${hl(t, q)}</button>`).join('')}</div>
+    const card = x => {
+      const hs = ts.hits[x.id] || [], vars = {}, hitSet = new Set(hs.map(h => h.tag));
+      hs.slice().reverse().forEach(h => Object.entries(h.vars).forEach(([k, v]) => vars[k] = v));   // 同名變數：先出現的優先
+      const reply = x.related ? subst(x.related, vars) : '';
+      const unfilled = x.related ? [...new Set([...x.related.matchAll(/<([^<>\n]+)>/g)].map(m => m[1].trim()).filter(nm => !vars[vname(nm)]))] : [];
+      return `<article class="card">
+      <div class="chips">${split(x.tag).map(t => hitSet.has(t)
+        ? `<button class="chip hit" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="符合此變數格式，點擊複製格式">${esc(t)}</button>`
+        : `<button class="chip" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="複製 TAG">${hl(t, q)}</button>`).join('')}</div>
+      ${hs.map(varLine).join('')}
       <p class="mean">${hl(x.translation, q)}</p>
-      ${x.related?`<div class="reply">${hl(x.related, q)}</div>`:''}
-      ${x.related?`<div class="row"><button class="mini go" data-copy="${esc(x.related)}" data-msg="已複製回覆話術" data-act="複製回覆話術" data-ref="${esc(x.tag)}">複製回覆話術</button></div>`:''}
-      ${penBtn('data-edit="'+esc(x.id)+'"', 'top')}</article>`).join('');
+      ${x.related ? `<div class="reply">${fillReply(x.related, vars, q)}</div>` : ''}
+      ${unfilled.length ? `<p class="note" style="margin:8px 0 0">話術含變數 ${unfilled.map(u => esc('<' + u + '>')).join('、')}：輸入含變數值的完整 TAG 即可自動帶入。</p>` : ''}
+      ${x.related ? `<div class="row"><button class="mini go" data-copy="${esc(reply)}" data-msg="已複製回覆話術" data-act="複製回覆話術" data-ref="${esc(x.tag)}">複製回覆話術</button></div>` : ''}
+      ${penBtn('data-edit="' + esc(x.id) + '"', 'top')}</article>`;
+    };
+    html = r.map(card).join('');
+    if(!q && r.length) html = `<p class="note" style="margin:0">最近新增的 TAG（共 ${data.tags.length} 筆${data.tags.length > r.length ? '，輸入關鍵字搜尋更多' : ''}）</p>` + html;
     if(q && !r.length) html = notFound('TAG');
   }else if(mode==='events'){
     const g = evGroups();
@@ -481,7 +598,7 @@ function render(){
       </article>`;
     }else if(!q){
       const seen = new Set(), names = [];
-      [...(data.recent||[]), ...Object.values(g).sort((a,b)=>(b.head?.updated||'').localeCompare(a.head?.updated||'')).map(x=>x.name)]
+      [...(data.recent||[]), ...Object.values(g).reverse().map(x=>x.name)]
         .forEach(x => { if(g[x] && !seen.has(x) && names.length<8){ seen.add(x); names.push(x); } });
       html = names.length ? `<p class="note" style="margin:0">最近被查看的 Event</p>` + names.map(x=>erow(g[x])).join('') : '<div class="empty">還沒有 Event，按左側「新增 Event」建立第一筆。</div>';
     }else{
@@ -501,6 +618,7 @@ function render(){
       <div class="row">${x.url?`<button class="mini go" data-copy="${esc(x.url)}" data-msg="已複製連結" data-act="複製連結" data-ref="${esc(x.title)}">複製連結</button>`:'<span class="note" style="margin:0">尚未填連結</span>'}</div>
       ${penBtn('data-edit="'+esc(x.id)+'"', 'top')}</article>`).join('');
     if(q && !r.length) html = notFound('討論串');
+    if(!q && r.length) html = '<p class="note" style="margin:0">最近新增的討論串</p>' + html;
     if(!q && !r.length) html = '<div class="empty">還沒有討論串，按左側「新增討論串」建立第一筆。</div>';
   }
   $('#cnt').textContent = n;
@@ -612,14 +730,22 @@ function wireTagInput(f, {id, exclude = () => [], merge = null, grow = false}){
   };
   const check = () => {
     const conf = conflicts(ta.value, exclude());
-    if(!conf.length){ box.innerHTML = ''; return; }
-    const names = esc(sharedTags(ta.value, conf).join('、'));
-    if(merge){
-      box.innerHTML = `<div class="dup hint" role="alert"><h4>已有相同的 TAG：${names}（${conf.length} 筆）</h4>${conf.map(entryHtml).join('')}<div class="row"><button class="mini go" type="button">合併到原有內容</button></div></div>`;
-      box.querySelector('button').onclick = () => merge(conf);
-    }else{
-      box.innerHTML = `<div class="dup hint" role="alert"><h4>「${names}」已存在於另一筆資料</h4>${conf.map(entryHtml).join('')}<p class="note">同一個 TAG 只能出現在一筆資料中，請先移除再儲存。</p></div>`;
+    let html = '';
+    if(conf.length){
+      const names = esc(sharedTags(ta.value, conf).join('、'));
+      html = merge
+        ? `<div class="dup hint" role="alert"><h4>已有相同的 TAG：${names}（${conf.length} 筆）</h4>${conf.map(entryHtml).join('')}<div class="row"><button class="mini go" type="button">合併到原有內容</button></div></div>`
+        : `<div class="dup hint" role="alert"><h4>「${names}」已存在於另一筆資料</h4>${conf.map(entryHtml).join('')}<p class="note">同一個 TAG 只能出現在一筆資料中，請先移除再儲存。</p></div>`;
     }
+    const rem = formatReminders(ta.value, exclude());
+    if(rem.length){
+      const rows = [...new Map(rem.map(r => [r.row.id, r.row])).values()];
+      html += `<div class="dup hint" role="status"><h4>字典裡已有符合的格式</h4>${rem.map(r => r.kind === 'match'
+        ? `<p class="note"><b>${esc(r.tok)}</b> 符合已有的格式 <b>${esc(r.pt)}</b></p>`
+        : `<p class="note"><b>${esc(r.tok)}</b> 與已有的格式 <b>${esc(r.pt)}</b> 相同（只是變數名稱不同）</p>`).join('')}${rows.map(entryHtml).join('')}<p class="note">帶變數的 TAG 只需要建立一筆格式；查詢時直接貼上含變數值的 TAG 就能比對到，不必為每個值各建一筆。</p></div>`;
+    }
+    box.innerHTML = html;
+    if(merge && conf.length) box.querySelector('button').onclick = () => merge(conf);
   };
   ta.addEventListener('input', () => {
     if(grow && /\n/.test(ta.value)) ta.value = ta.value.replace(/\s*\n\s*/g, ', ');
@@ -901,7 +1027,7 @@ function fillTbl(){
     t.innerHTML = `<table class="tbl"><thead><tr><th>信箱</th><th>時間</th><th>模式｜動作｜對象</th></tr></thead><tbody>${r.map(x=>`<tr><td>${esc(x.email)}</td><td style="white-space:nowrap">${esc(x.time)}</td><td>${esc(x.action)}</td></tr>`).join('') || '<tr><td colspan="3">沒有紀錄</td></tr>'}</tbody></table>`;
   }else{
     const cols = {tags:['tag','translation','related'], events:['event','sub','info','keywords','category','note'], threads:['title','platform','mention','keywords','url']}[admSheet];
-    const r = (data[admSheet]||[]).filter(x => !q || fuzzy(q, cols.map(c => [x[c], 0])) >= 0);
+    const r = [...(data[admSheet]||[])].reverse().filter(x => !q || fuzzy(q, cols.map(c => [x[c], 0])) >= 0);
     t.innerHTML = `<table class="tbl"><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}<th></th></tr></thead><tbody>${r.map(x=>`<tr>${cols.map(c=>`<td class="cl" title="${esc(x[c])}">${esc(x[c])}</td>`).join('')}<td>${penBtn('data-aedit="'+esc(x.id)+'"', 'sm')}</td></tr>`).join('') || `<tr><td colspan="${cols.length+1}">沒有資料</td></tr>`}</tbody></table>`;
   }
 }
