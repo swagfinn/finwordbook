@@ -2,6 +2,9 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.6.2
+   - 各模式預設只顯示最近 8 筆；往下滑到底部時自動分批載入（每次 20 筆），直到全部顯示。展開後標題改為「全部 XX（共 N 筆）」，順序為新到舊；底部另有「載入更多」按鈕（鍵盤／螢幕閱讀器可用）
+   - 切換模式、切換來源篩選、輸入搜尋時回到預設 8 筆；分批載入時已展開的內文保持展開
   v1.6.1
    - 提示訊息（toast）改在最上層顯示：表單視窗開著時，「請填寫…」等提示不再被視窗擋住
   v1.6.0
@@ -56,7 +59,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.6.1">
+<meta name="app-version" content="v1.6.2">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -254,6 +257,8 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 .tbl .cl{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .bar .f{flex:1;min-width:160px}
+.more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 6px}
+.more .note{margin:0}
 .toast{position:fixed;inset:auto auto 30px 50%;margin:0;border:0;transform:translate(-50%,30px);background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:999px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:400;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 #gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(248,236,223,.6);backdrop-filter:blur(14px);transition:opacity .5s}
@@ -326,7 +331,7 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.6.1';
+const VERSION = 'v1.6.2';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -423,6 +428,8 @@ const shareLink = (m, key) => location.href.split('#')[0] + '#' + m + '/' + enco
 let data = JSON.parse(ls.get('dict_local2', 'null') || 'null') || JSON.parse(JSON.stringify(SEED));
 data.admins ||= []; data.recent ||= [];
 let online = false, user = '', selEvent = null, loaded = false, thFilter = 'all';
+const BASE = 8, PAGE = 20; let lim = BASE;   // 預設顯示最近 8 筆；往下滑每次再載入 20 筆
+const moreBox = (total, shown) => total > shown ? `<div class="more" id="more"><span class="note">往下滑動載入更多（已顯示 ${shown}／共 ${total} 筆）</span><button type="button" class="mini" data-more>載入更多</button></div>` : '';
 const saveLocal = () => ls.set('dict_local2', JSON.stringify(data));
 const role = () => user === OWNER ? 'owner' : ((data.admins.find(a => (a.email||'').toLowerCase() === user) || {}).role || '');
 const isAdmin = () => !!role();
@@ -837,8 +844,9 @@ function render(){
     else{ toast('找不到這張卡片（可能已被刪除或下架）'); shareFocus = null; }
   }
   if(mode==='tags'){
-    const ts = tagSearch(q); let r = q ? ts.rows : [...data.tags].reverse().slice(0, 8);   // 沒有搜尋時：最近新增的在最上面
-    if(fk){ const rec = data.tags.find(x => x.id === fk); if(rec) r = [rec, ...r.filter(x => x.id !== fk)].slice(0, 8); }
+    const ts = tagSearch(q); let r = q ? ts.rows : [...data.tags].reverse();   // 沒有搜尋時：最近新增的在最上面
+    if(fk){ const rec = data.tags.find(x => x.id === fk); if(rec) r = [rec, ...r.filter(x => x.id !== fk)]; }
+    const totalN = r.length; if(!q) r = r.slice(0, lim);
     if(q) n = r.length;
     const card = x => {
       const hs = ts.hits[x.id] || [], vars = {}, hitSet = new Set(hs.map(h => h.tag));
@@ -858,7 +866,7 @@ function render(){
       ${shareBtn('tags', x.id)}${penBtn('data-edit="' + esc(x.id) + '"', 'top')}</article>`;
     };
     html = r.map(card).join('');
-    if(!q && r.length) html = `<p class="note" style="margin:0">${fk ? '分享給你的卡片已置頂；以下是最近新增的 TAG' : '最近新增的 TAG'}（共 ${data.tags.length} 筆${data.tags.length > r.length ? '，輸入關鍵字搜尋更多' : ''}）</p>` + html;
+    if(!q && r.length) html = `<p class="note" style="margin:0">${lim > BASE ? '全部 TAG' : (fk ? '分享給你的卡片已置頂；以下是最近新增的 TAG' : '最近新增的 TAG')}（共 ${totalN} 筆${totalN > r.length && lim <= BASE ? '，往下滑可看全部' : ''}）</p>` + html + moreBox(totalN, r.length);
     if(q && !r.length) html = notFound('TAG', suggHtml(nearest(q, data.tags, x => [...split(x.tag), x.translation]).map(x => ({q:split(x.tag)[0], html:`<b>${esc(split(x.tag)[0])}</b> ｜ ${esc(cut(x.translation, 40))}`}))));
   }else if(mode==='events'){
     const g = evGroups();
@@ -877,8 +885,8 @@ function render(){
     }else if(!q){
       const seen = new Set(), names = [];
       [...(data.recent||[]), ...Object.values(g).reverse().map(x=>x.name)]
-        .forEach(x => { if(g[x] && !seen.has(x) && names.length<8){ seen.add(x); names.push(x); } });
-      html = names.length ? `<p class="note" style="margin:0">最近被查看的 Event</p>` + names.map(x=>erow(g[x])).join('') : '<div class="empty">還沒有 Event，按左側「新增 Event」建立第一筆。</div>';
+        .forEach(x => { if(g[x] && !seen.has(x) && true){ seen.add(x); names.push(x); } });
+      html = names.length ? `<p class="note" style="margin:0">${lim > BASE ? '全部 Event（共 ' + names.length + ' 筆）' : '最近被查看的 Event'}</p>` + names.slice(0, lim).map(x=>erow(g[x])).join('') + moreBox(names.length, Math.min(lim, names.length)) : '<div class="empty">還沒有 Event，按左側「新增 Event」建立第一筆。</div>';
     }else{
       const r = rank(Object.values(g), q, o => [[o.name, 0], [o.head?.category, 1], [o.head?.keywords, 1], [o.head?.info, 1.5],
         ...o.subs.map(s => [s.sub, 2]), ...o.subs.map(s => [s.info, 2.5]), [o.head?.note, 3]]);
@@ -889,8 +897,8 @@ function render(){
     const base = q ? rank(all, q, x => [[x.title, 0], [x.keywords, 1], [x.mention, 1], [x.platform, 2], [x.note, 3]]) : [...all].reverse();
     const cnt = {all:base.length, slack:base.filter(x => plat(x) === 'slack').length, notion:base.filter(x => plat(x) === 'notion').length};
     let r = thFilter === 'all' ? base : base.filter(x => plat(x) === thFilter);
-    if(!q) r = r.slice(0, 8);
-    if(fk){ const rec = all.find(x => x.id === fk); if(rec) r = [rec, ...r.filter(x => x.id !== fk)].slice(0, 8); }
+    if(fk){ const rec = all.find(x => x.id === fk); if(rec) r = [rec, ...r.filter(x => x.id !== fk)]; }
+    const totalN = r.length; if(!q) r = r.slice(0, lim);
     if(q) n = r.length;
     const seg = all.length ? `<div class="seg" role="group" aria-label="來源篩選">${[['all','全部'],['slack','Slack'],['notion','Notion']].map(([k, l]) => `<button type="button" class="${thFilter === k ? 'on' : ''}" data-thf="${k}" aria-pressed="${thFilter === k}">${l}<small>${cnt[k]}</small></button>`).join('')}</div>` : '';
     const card = x => `<article class="card" data-cid="${esc(x.id)}">
@@ -907,7 +915,7 @@ function render(){
       if(thFilter !== 'all' && base.length) html = `<div class="empty">這個來源沒有符合的結果（全部有 ${base.length} 筆）。<br><button class="linkbtn" data-thf="all">看全部</button></div>`;
       else if(q) html = notFound('討論串', suggHtml(nearest(q, all, x => [x.title, ...split(x.keywords), x.mention]).map(x => ({q:x.title, html:`<b>${esc(x.title)}</b> ｜ ${esc(x.platform)}`}))));
       else html = '<div class="empty">還沒有討論串，按左側「新增討論串」建立第一筆。</div>';
-    }else if(!q) html = `<p class="note" style="margin:0">${fk ? '分享給你的卡片已置頂；以下是最近新增的討論串' : '最近新增的討論串'}</p>` + html;
+    }else if(!q) html = `<p class="note" style="margin:0">${lim > BASE ? '全部討論串（共 ' + totalN + ' 筆）' : (fk ? '分享給你的卡片已置頂；以下是最近新增的討論串' : '最近新增的討論串')}</p>` + html + moreBox(totalN, r.length);
     html = seg + html;
   }
   $('#cnt').textContent = n;
@@ -1367,12 +1375,13 @@ function toggleBody(wrap){
 document.addEventListener('click', e => {
   const bd = e.target.closest('.body');   // 點內文文字 = 按右側 ▾；點連結或正在選取文字時不觸發
   if(bd && !e.target.closest('a') && !String(getSelection()).length){ toggleBody(bd.parentElement); return; }
-  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en]');
+  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more]');
   if(!t) return;
   const d = t.dataset;
-  if(d.m){ mode=d.m; selEvent=null; shareFocus=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
+  if(d.m){ lim = BASE; mode=d.m; selEvent=null; shareFocus=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
   else if(d.share){ copy(shareLink(d.share, d.key), '已複製分享連結，同事點開就會定位到這張卡片'); logS(d.share, '複製分享連結', d.key); }
-  else if(d.thf){ thFilter = d.thf; shareFocus = null; render(); }
+  else if(d.thf){ thFilter = d.thf; shareFocus = null; lim = BASE; render(); }
+  else if(d.more !== undefined) loadMore();
   else if(d.sugg !== undefined){
     if(mode === 'events'){ $('#q').value = ''; openEvent(d.sugg); }
     else{ $('#q').value = d.sugg; selEvent = null; if(mode === 'threads') thFilter = 'all'; render(); }
@@ -1402,10 +1411,10 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if(e.target.id === 'admQ') fillTbl(); });
 document.addEventListener('change', e => { if(e.target.id === 'admSheet'){ admSheet = e.target.value; fillTbl(); } });
 let sTimer;
-$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; render(); clearTimeout(sTimer); const v = $('#q').value.trim();
+$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; lim = BASE; render(); clearTimeout(sTimer); const v = $('#q').value.trim();
   if(LOG_SEARCH && v.length >= 2) sTimer = setTimeout(() => logAct('搜尋', v), 1500); });
 $('#addBtn').onclick = () => openNew('');
-const clearQ = () => { $('#q').value = ''; selEvent = null; render(); $('#q').focus(); };
+const clearQ = () => { lim = BASE; $('#q').value = ''; selEvent = null; render(); $('#q').focus(); };
 $('#qx').onclick = clearQ;
 $('#q').addEventListener('keydown', e => {
   if(e.key === 'Escape' && $('#q').value){ e.preventDefault(); clearQ(); }
@@ -1417,16 +1426,29 @@ $('#q').addEventListener('keydown', e => {
 });
 $('#setBtn').onclick = () => { admTab = 'logs'; $('#adm').showModal(); renderAdm(); };
 document.addEventListener('visibilitychange', () => { if(!document.hidden && user && GAS_URL && !$('#dlg').open) load(); });
+function loadMore(){
+  if(loadMore.busy || !$('#more')) return;
+  loadMore.busy = true;
+  const open = [...document.querySelectorAll('.body.open')].map(b => b.closest('[data-cid]')?.dataset.cid).filter(Boolean);   // 記住已展開的內文
+  lim += PAGE; render();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    open.forEach(id => { const w = document.querySelector('[data-cid="' + CSS.escape(id) + '"] .bodywrap'); if(w) toggleBody(w); });
+    loadMore.busy = false;
+  }));
+}
+const nearEnd = () => { const b = $('#more'); return !!b && b.getBoundingClientRect().top < innerHeight + 240 && !document.querySelector('dialog[open]'); };
+['scroll','wheel','touchmove'].forEach(ev => window.addEventListener(ev, () => { if(nearEnd()) loadMore(); }, {passive:true}));   // 使用者往下滑、快到底部才載入
 document.addEventListener('keydown', e => {
   const a = document.activeElement, typing = /INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable;
   if(!user || typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if(/^(PageDown|ArrowDown|End| )$/.test(e.key)) setTimeout(() => { if(nearEnd()) loadMore(); }, 120);
   if(e.key === '/'){ e.preventDefault(); $('#q').focus(); }
   else if(/^[123]$/.test(e.key)){ const b = document.querySelectorAll('#nav [data-m]')[+e.key - 1]; if(b){ e.preventDefault(); b.click(); } }
 });
 window.addEventListener('hashchange', () => {
   const h = parseHash(); if(!h.mode) return;
   if(h.mode === mode && !h.key && !shareFocus) return;
-  if(h.mode !== mode){ mode = h.mode; selEvent = null; paintChrome(); }
+  if(h.mode !== mode){ lim = BASE; mode = h.mode; selEvent = null; paintChrome(); }
   shareFocus = h.key ? {mode, key:h.key} : null; render();
 });
 
