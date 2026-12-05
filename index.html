@@ -2,6 +2,10 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.7.9
+   - 討論串刪除加上二次確認：編輯視窗（鉛筆）按「刪除」會先跳確認視窗，確認後才下架；Slack 多版本只刪目前選中的版本，其他版本不受影響
+   - 長按日期按鈕的「修改版本日期」視窗新增「刪除」（快速刪除此版本），同樣需二次確認；若是最後一個版本，確認視窗會提醒「整張卡片會消失」
+   - 討論串確認刪除後不再顯示底部 5 秒「復原」提示（Google Sheet 仍只標記下架，可在 Sheet 把 status 欄清空重新上架）；TAG、Event 的刪除維持原本行為
   v1.7.8
    - 全站快捷鍵：Ctrl＋Enter（Mac：⌘＋Enter）＝確認。表單視窗＝儲存；確認視窗（刪除、放棄修改等）＝確定；在內文、輸入框、日期欄裡都能用；注音輸入組字中不會誤觸；按鈕提示會標示快捷鍵
   v1.7.7
@@ -86,7 +90,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.7.8">
+<meta name="app-version" content="v1.7.9">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -378,7 +382,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.7.8';
+const VERSION = 'v1.7.9';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -979,7 +983,7 @@ const LP_SEL = '.vchip,.st.done[data-fix]', lpOpen = b => b.dataset.ver ? editVe
 function editVerDate(id){   // 長按日期按鈕：只改這個版本的顯示日期
   const row = data.threads.find(x => x.id === id); if(!row) return;
   form({ title:'修改版本日期｜' + cut(row.title, 24), cols:[['date', '此版本的日期', 'date']], v:{date: verDate(row)},
-    info:'<div class="cfx"><p>只會改這個版本的日期，內容不變；卡片上的日期按鈕會依新日期重新排序，最新日期的排最前面。</p></div>',
+    info:'<div class="cfx"><p>只會改這個版本的日期，內容不變；卡片上的日期按鈕會依新日期重新排序，最新日期的排最前面。</p></div>', onDelete: delThreadFn(row),
     onSave: async o => {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '')){ toast('請選擇有效日期'); return false; }
       if(o.date === verDate(row)) return true;
@@ -1221,6 +1225,18 @@ const delFn = (sheet, row) => isAdmin() ? async () => {   // 下架：Google She
     toast('已刪除「' + cut(name, 24) + '」', {action:'復原', ms:5000, onAction: async () => { if(await write('restore', sheet, snap, idx)){ toast('已復原'); logS(sheet, '復原', name); } }});
   }
   return ok;
+} : null;
+const delThreadFn = row => isAdmin() ? async () => {   // 討論串刪除：二次確認 → 下架（不復原提示）
+  const gids = gidsOf(row), n = gids.length, d = verDate(row), nt = isNotion(row);
+  const html = n > 1
+    ? `<p>將刪除「<b>${esc(row.title)}</b>」的 <b>${esc(d)}</b> 版本。</p><p>其他 ${n - 1} 個版本不受影響。</p>`
+    : `<p>將刪除「<b>${esc(row.title)}</b>」${nt ? '' : '，這是最後一個版本，刪除後<b>整張卡片會消失</b>'}。</p>`;
+  const ok = await ask({title: n > 1 ? '刪除這個版本嗎？' : '刪除這筆討論串嗎？', ok: n > 1 ? '刪除此版本' : '刪除', cancel:'取消', html: html + '<p class="note">只會在 Google Sheet 標記下架，資料不會真的消失；要重新上架，把該列 status 欄清空即可。</p>'});
+  if(!ok) return false;
+  if(!await write('delete', 'threads', row)) return false;
+  logS('threads', n > 1 ? '刪除版本' : '刪除', row.title + (n > 1 ? ' ' + d : ''));
+  toast(n > 1 ? '已刪除 ' + d + ' 版本' : '已刪除「' + cut(row.title, 24) + '」');
+  return true;
 } : null;
 
 /* ---------- TAG：重複處理（同一個 TAG 只保留一筆） ---------- */
@@ -1505,7 +1521,7 @@ function threadEdit(row){
   const gids = gidsOf(row), multi = gids.length > 1;
   const cols = F.threadsEdit.map(c => (multi && c[0] === 'title') ? [c[0], '標題（多個版本共用，不可修改）', c[2], c[3], {ro:true}] : c);
   if(multi) cols.splice(cols.findIndex(c => c[0] === 'url') + 1, 0, ['date', '日期（此版本）', 'date']);
-  form({ title:'編輯｜' + MODES.threads.nav + (multi ? '（' + verDate(row) + ' 版本）' : ''), cols, v:{...row, date:verDate(row)}, onDelete: delFn('threads', row),
+  form({ title:'編輯｜' + MODES.threads.nav + (multi ? '（' + verDate(row) + ' 版本）' : ''), cols, v:{...row, date:verDate(row)}, onDelete: delThreadFn(row),
     extra: isSlack(row) ? [{label:'＋新增版本', on:() => startNewVersion(row)}] : [],
     onSave: async o => {
       o.keywords = normStatus(o.platform, o.keywords, o.title);
