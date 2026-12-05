@@ -2,6 +2,8 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.7.4
+   - 卡片底部不再顯示「連結：…」那一行（Slack／Notion 都移除）；按鈕不變，滑過按鈕可看完整網址
   v1.7.3
    - 修正：同一張卡片（同標題的各版本）之間可以暫時使用相同連結，不再被「已有相同連結」擋下；這樣把舊版本網址對調／逐筆改成正確網址時不會互相卡住（連結和「其他討論串」相同仍會擋）
   v1.7.2
@@ -74,7 +76,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.7.3">
+<meta name="app-version" content="v1.7.4">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -362,7 +364,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.7.3';
+const VERSION = 'v1.7.4';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -975,9 +977,8 @@ function thCard(g, x, q = ''){
       ${verChips(g, x)}
       ${x.note?`<div class="bodywrap"><div class="body">${rich(x.note, q)}</div><button class="arrow" hidden data-toggle aria-label="展開或收合" aria-expanded="false">▾</button></div><button class="mini sm collapse" type="button" data-collapse hidden>收合 ▴</button>`:''}
       <div class="row">${!x.url ? '<span class="note" style="margin:0">尚未填連結</span>' : nt
-        ? `<button class="mini go" data-open="${esc(x.url)}" data-ref="${esc(x.title)}">打開網址</button>`
-        : `<button class="mini go" data-copy="${esc(x.url)}" data-msg="已複製連結" data-act="複製連結" data-ref="${esc(x.title)}">複製連結</button><button class="mini" data-open="${esc(x.url)}" data-ref="${esc(x.title)}">打開網址</button>`}</div>
-      ${x.url ? `<span class="urlsh" title="${esc(x.url)}"><b>${g.rows.length > 1 ? esc(verDate(x)) + ' 版連結：' : '連結：'}</b>${esc(urlShort(x.url))}</span>` : ''}
+        ? `<button class="mini go" data-open="${esc(x.url)}" data-ref="${esc(x.title)}" title="${esc(x.url)}">打開網址</button>`
+        : `<button class="mini go" data-copy="${esc(x.url)}" data-msg="已複製連結" data-act="複製連結" data-ref="${esc(x.title)}" title="${esc(x.url)}">複製連結</button><button class="mini" data-open="${esc(x.url)}" data-ref="${esc(x.title)}" title="${esc(x.url)}">打開網址</button>`}</div>
       ${shareBtn('threads', x.id)}${penBtn('data-edit="'+esc(x.id)+'"', 'top')}</article>`;
 }
 async function toggleClose(id){   // 結案／取消結案：改關鍵字，底部 5 秒可復原
