@@ -2,6 +2,14 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.7.7
+   - 所有日期欄位（修改結案日期、修改版本日期、版本日期）：點日期文字或右側日曆圖示，都會直接打開日曆選日期
+  v1.7.6
+   - Notion 綠色「YYYY-MM-DD 已修復」：長按（電腦可按住滑鼠或按右鍵）可修改結案日期；儲存後仍排在關鍵字最前面
+  v1.7.5
+   - Notion：只有標題以 [文字] 開頭的紀錄（例如 [直播] …、[客服] …）才有「已修復／尚未結案」與「結案」按鈕
+   - Notion：標題沒有 [文字] 開頭的紀錄（例如「進場特效等級限制」）改顯示藍色「規範說明」標籤，不顯示結案按鈕；舊資料裡多餘的「尚未結案」在畫面上自動消失，下次存檔時一併清掉
+   - 已經帶有「已修復」的紀錄不動，仍以綠色顯示並保留「取消結案」
   v1.7.4
    - 卡片底部不再顯示「連結：…」那一行（Slack／Notion 都移除）；按鈕不變，滑過按鈕可看完整網址
   v1.7.3
@@ -76,7 +84,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.7.4">
+<meta name="app-version" content="v1.7.7">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -276,12 +284,16 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 .bar .f{flex:1;min-width:160px}
 .st{display:inline-block;font-style:normal;font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 11px;margin-right:2px}
 .st.done{color:#2f7a4a;background:rgba(63,138,84,.15)}
+.st.note{color:#2f6fb3;background:rgba(60,120,200,.13)}
 .st.open{color:var(--o3);background:rgba(245,143,91,.16)}
 .mini.sm.fin{color:#2f7a4a}
 .mini.sm.reopen{color:var(--mute)}
-@media(prefers-color-scheme:dark){.st.done{color:#8fdca8;background:rgba(143,220,168,.14)}.mini.sm.fin{color:#8fdca8}}
+@media(prefers-color-scheme:dark){.st.note{color:#9cc3f0;background:rgba(156,195,240,.14)}.st.done{color:#8fdca8;background:rgba(143,220,168,.14)}.mini.sm.fin{color:#8fdca8}}
 .vers{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
 .vchip{font:inherit;font-size:12.5px;font-weight:700;border:0;cursor:pointer;color:var(--ink);background:var(--hi);box-shadow:var(--inset);border-radius:999px;padding:6px 14px}
+input.f[type=date]{cursor:pointer}
+.st.done[data-fix]{cursor:pointer}
+.st.done,.vchip{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .vchip{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .urlsh{font-size:12px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;margin-top:10px}
 .urlsh b{color:var(--ink);font-weight:700}
@@ -364,7 +376,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.7.4';
+const VERSION = 'v1.7.7';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -896,19 +908,24 @@ function verDate(x){   // 版本日期：有 date 欄就用；舊資料沒有就
   const u = String(x.updated || ''); if(u){ const t = new Date(u); if(!isNaN(t)) return dstr(t); }
   return '';
 }
-const OPEN_KW = '尚未結案', isDoneTok = t => /已修復/.test(t);
+const OPEN_KW = '尚未結案', NOTE_KW = '規範說明', isDoneTok = t => /已修復/.test(t);
+const isBugTitle = t => /^\s*[\[［][^\]］\n]+[\]］]/.test(String(t || ''));   // 標題以 [文字] 開頭 = 需要追蹤結案的工單
+const needsClose = x => isNotion(x) && isBugTitle(x.title);
 const doneOf = x => split(x.keywords).some(isDoneTok);
-function effKw(x){   // Notion 的有效關鍵字：狀態永遠排第一；沒有「已修復」就視為「尚未結案」
-  const toks = split(x.keywords), done = toks.filter(isDoneTok), rest = toks.filter(t => !isDoneTok(t) && t !== OPEN_KW);
-  return done.length ? [done[0], ...rest] : [OPEN_KW, ...rest];
+function effKw(x){   // Notion 的有效關鍵字：狀態永遠排第一。工單（[文字] 開頭）：已修復／尚未結案；其他：規範說明（藍）
+  const toks = split(x.keywords), done = toks.filter(isDoneTok), rest = toks.filter(t => !isDoneTok(t) && t !== OPEN_KW && t !== NOTE_KW);
+  if(done.length) return [done[0], ...rest];
+  return [needsClose(x) ? OPEN_KW : NOTE_KW, ...rest];
 }
 const kwStr = x => isNotion(x) ? effKw(x).join(', ') : String(x.keywords || '');
-function normStatus(platform, kw){   // 存檔前：Notion 的狀態關鍵字放最前面（沒有已修復就補「尚未結案」）
+function normStatus(platform, kw, title){   // 存檔前：工單的狀態關鍵字放最前面（沒有已修復就補「尚未結案」）；非工單清掉「尚未結案」、不另存「規範說明」
   if(String(platform || '').toLowerCase() !== 'notion') return String(kw || '').trim();
-  return effKw({keywords:kw}).join(', ');
+  const t = split(kw), done = t.filter(isDoneTok), rest = t.filter(x => !isDoneTok(x) && x !== OPEN_KW && x !== NOTE_KW);
+  if(done.length) return [done[0], ...rest].join(', ');
+  return (isBugTitle(title) ? [OPEN_KW, ...rest] : rest).join(', ');
 }
-const setDone = x => [`${todayStr()} 已修復`, ...split(x.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW)].join(', ');
-const unsetDone = x => [OPEN_KW, ...split(x.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW)].join(', ');
+const setDone = x => [`${todayStr()} 已修復`, ...split(x.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW && t !== NOTE_KW)].join(', ');
+const unsetDone = x => normStatus('notion', split(x.keywords).filter(t => !isDoneTok(t)).join(', '), x.title);
 function thGroups(rows){   // Slack 標題相同 → 同一張卡片的多個版本（新→舊）；其餘每筆各自一張
   const m = new Map();
   (rows || []).forEach((x, i) => {
@@ -943,6 +960,20 @@ function verChips(g, sel){
     return `<button type="button" class="vchip${on ? ' on' : ''}" data-ver="${esc(r.x.id)}" data-gk="${esc(g.key)}" aria-pressed="${on}" title="${esc(d || '')}">${esc(lab)}${idx === 0 ? '<small>最新</small>' : ''}</button>`;
   }).join('')}<span class="vhint">長按日期可修改</span></div>`;
 }
+function editFixDate(id){   // 長按綠色「已修復」：修改結案日期
+  const row = data.threads.find(x => x.id === id); if(!row) return;
+  const tok = split(row.keywords).find(isDoneTok) || '', m = tok.match(/\d{4}-\d{2}-\d{2}/);
+  form({ title:'修改結案日期｜' + cut(row.title, 24), cols:[['date', '結案日期（已修復）', 'date']], v:{date: m ? m[0] : todayStr()},
+    info:'<div class="cfx"><p>只會改「已修復」前面的日期，其他關鍵字不變，仍排在關鍵字最前面。</p></div>',
+    onSave: async o => {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '')){ toast('請選擇有效日期'); return false; }
+      const nk = [`${o.date} 已修復`, ...split(row.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW && t !== NOTE_KW)].join(', ');
+      if(nk === row.keywords) return true;
+      if(await write('update', 'threads', {...row, keywords:nk})){ toast('已更新結案日期為 ' + o.date); logS('threads', '改結案日期', row.title + ' ' + o.date); return true; }
+      return false;
+    } });
+}
+const LP_SEL = '.vchip,.st.done[data-fix]', lpOpen = b => b.dataset.ver ? editVerDate(b.dataset.ver) : editFixDate(b.dataset.fix);
 function editVerDate(id){   // 長按日期按鈕：只改這個版本的顯示日期
   const row = data.threads.find(x => x.id === id); if(!row) return;
   form({ title:'修改版本日期｜' + cut(row.title, 24), cols:[['date', '此版本的日期', 'date']], v:{date: verDate(row)},
@@ -954,26 +985,30 @@ function editVerDate(id){   // 長按日期按鈕：只改這個版本的顯示�
       return false;
     } });
 }
+document.addEventListener('click', e => {   // 日期欄：點哪裡（文字或日曆圖示）都直接打開日曆
+  const i = e.target.closest && e.target.closest('input[type=date]');
+  if(i && !i.readOnly && !i.disabled && typeof i.showPicker === 'function'){ try{ i.showPicker(); }catch(_){} }
+});
 let vTimer = null, vLong = false;   // 長按偵測：按住 0.5 秒開啟日期編輯，放開後不再當成一般點擊
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest && e.target.closest('.vchip'); if(!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const b = e.target.closest && e.target.closest(LP_SEL); if(!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
   vLong = false; clearTimeout(vTimer);
-  vTimer = setTimeout(() => { vLong = true; if(navigator.vibrate) try{ navigator.vibrate(15); }catch(_){} editVerDate(b.dataset.ver); }, 520);
+  vTimer = setTimeout(() => { vLong = true; if(navigator.vibrate) try{ navigator.vibrate(15); }catch(_){} lpOpen(b); }, 520);
 });
 ['pointerup','pointercancel','pointerleave','pointermove'].forEach(ev => document.addEventListener(ev, e => { if(ev === 'pointermove' && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) < 4) return; clearTimeout(vTimer); }, true));
-document.addEventListener('click', e => { if(vLong && e.target.closest && e.target.closest('.vchip')){ e.stopImmediatePropagation(); e.preventDefault(); } vLong = false; }, true);
-document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('.vchip'); if(b){ e.preventDefault(); clearTimeout(vTimer); vLong = false; editVerDate(b.dataset.ver); } });
+document.addEventListener('click', e => { if(vLong && e.target.closest && e.target.closest(LP_SEL)){ e.stopImmediatePropagation(); e.preventDefault(); } vLong = false; }, true);
+document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest(LP_SEL); if(b){ e.preventDefault(); clearTimeout(vTimer); vLong = false; lpOpen(b); } });
 function kwHtml(x, q){
   if(!isNotion(x)){ const t = split(x.keywords); return `<i>${hl(t.join(', ') || '尚無關鍵字', q)}</i>`; }
   const toks = effKw(x), st = toks[0], rest = toks.slice(1);
-  return `<span class="st ${isDoneTok(st) ? 'done' : 'open'}">${hl(st, q)}</span>` + (rest.length ? `<i>${hl(rest.join(', '), q)}</i>` : '');
+  return `<span class="st ${isDoneTok(st) ? 'done' : st === NOTE_KW ? 'note' : 'open'}"${isDoneTok(st) ? ` data-fix="${esc(x.id)}" title="長按可修改結案日期"` : ''}>${hl(st, q)}</span>` + (rest.length ? `<i>${hl(rest.join(', '), q)}</i>` : '');
 }
 function thCard(g, x, q = ''){
   const nt = isNotion(x), done = nt && doneOf(x);
   return `<article class="card" data-cid="${esc(x.id)}">
       <h3>${hl(x.title, q)}</h3>
       <div class="chips" style="margin:10px 0 8px">${platBadge(x.platform)}${split(x.mention).map(t=>`<button class="chip" data-copy="${esc(t)}" data-act="複製@對象" data-ref="${esc(x.title)} → ${esc(t)}" title="複製 @ 名稱">${hl(t, q)}</button>`).join('')}</div>
-      <div class="kwline">${kwHtml(x, q)}<button class="mini sm" data-addkwth="${esc(x.id)}">＋新增關鍵字</button>${nt ? `<button class="mini sm ${done ? 'reopen' : 'fin'}" data-closeth="${esc(x.id)}">${done ? '取消結案' : '結案'}</button>` : ''}</div>
+      <div class="kwline">${kwHtml(x, q)}<button class="mini sm" data-addkwth="${esc(x.id)}">＋新增關鍵字</button>${(nt && (needsClose(x) || done)) ? `<button class="mini sm ${done ? 'reopen' : 'fin'}" data-closeth="${esc(x.id)}">${done ? '取消結案' : '結案'}</button>` : ''}</div>
       ${verChips(g, x)}
       ${x.note?`<div class="bodywrap"><div class="body">${rich(x.note, q)}</div><button class="arrow" hidden data-toggle aria-label="展開或收合" aria-expanded="false">▾</button></div><button class="mini sm collapse" type="button" data-collapse hidden>收合 ▴</button>`:''}
       <div class="row">${!x.url ? '<span class="note" style="margin:0">尚未填連結</span>' : nt
@@ -1355,7 +1390,7 @@ function threadNew(v = {}, target = null){
   form({ title: target ? '更新原有討論串' : '新增討論串', cols:F.threads, v,
     info: target ? `<div class="cfx"><p>正在更新既有的「<b>${esc(target.title)}</b>」。你沒填的內容會保留原樣，關鍵字維持原有文字，可直接修改。</p></div>` : '',
     onSave: async o => {
-      o.keywords = normStatus(o.platform, o.keywords);
+      o.keywords = normStatus(o.platform, o.keywords, o.title);
       const dup = threadDup(o, target?.id, st.gids);
       if(dup && !target){
         if(dup.by === 'title' && dup.versionable){   // Slack 同標題：讓使用者自己選「更新」或「新增為新版本」
@@ -1413,13 +1448,16 @@ function wirePlatform(f, st){   // 來源選 Notion：不需要「來自哪位�
     ed.dataset.base = nt ? 'https://www.notion.so' : '';
     hint.textContent = nt ? '從 Notion 複製貼上會保留連結與清單；也可直接輸入 [文字](網址)' : '從 Slack 複製貼上會保留連結；也可直接輸入 [文字](網址)';
     st.notion = nt;
-    if(kw){
-      const t = split(kw.value);
-      if(nt){ if(!t.some(isDoneTok) && !t.includes(OPEN_KW)) kw.value = [OPEN_KW, ...t].join(', '); }
-      else if(initial !== true && t.includes(OPEN_KW) && !t.some(isDoneTok)) kw.value = t.filter(x => x !== OPEN_KW).join(', ');
-    }
+    syncKw(initial);
   };
-  sel.addEventListener('change', () => apply()); apply(true);
+  const ttl = f.querySelector('#f_title');
+  const syncKw = initial => {   // 關鍵字欄：Notion 工單（標題 [文字] 開頭）預帶「尚未結案」；其他一律不帶
+    if(!kw) return;
+    const t = split(kw.value), done = t.some(isDoneTok);
+    if(sel.value === 'notion' && isBugTitle(ttl.value)){ if(!done && !t.includes(OPEN_KW)) kw.value = [OPEN_KW, ...t].join(', '); }
+    else if(t.includes(OPEN_KW) && !done && (initial !== true || sel.value === 'notion')) kw.value = t.filter(x => x !== OPEN_KW).join(', ');
+  };
+  sel.addEventListener('change', () => apply()); ttl.addEventListener('input', () => syncKw()); apply(true);
 }
 function wireThread(f, st){
   wirePlatform(f, st);
@@ -1468,7 +1506,7 @@ function threadEdit(row){
   form({ title:'編輯｜' + MODES.threads.nav + (multi ? '（' + verDate(row) + ' 版本）' : ''), cols, v:{...row, date:verDate(row)}, onDelete: delFn('threads', row),
     extra: isSlack(row) ? [{label:'＋新增版本', on:() => startNewVersion(row)}] : [],
     onSave: async o => {
-      o.keywords = normStatus(o.platform, o.keywords);
+      o.keywords = normStatus(o.platform, o.keywords, o.title);
       const dup = threadDup(o, row.id, gids);
       if(dup){ toast(dup.by === 'url' ? '已有相同連結的討論串：' + dup.row.title : '已有相同標題的討論串：' + dup.row.title); return false; }
       const nr = {...row, ...o}; nr.date = multi ? o.date : (row.date || verDate(row) || todayStr());
@@ -1509,7 +1547,7 @@ function addKwEvent(name){
 function addKwThread(id){
   const row = data.threads.find(x=>x.id===id); if(!row) return;
   form({ title:'新增關鍵字｜' + row.title, cols:F.kw, onSave: async o => {
-    const ok = await write('update','threads',{...row, keywords:normStatus(row.platform, mergeKw(row.keywords,o.keywords))});
+    const ok = await write('update','threads',{...row, keywords:normStatus(row.platform, mergeKw(row.keywords,o.keywords), row.title)});
     if(ok){ toast('已新增關鍵字'); logS('threads','新增關鍵字',row.title); } return ok; } });
 }
 function addSub(name){
