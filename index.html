@@ -2,6 +2,21 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.7.3
+   - 修正：同一張卡片（同標題的各版本）之間可以暫時使用相同連結，不再被「已有相同連結」擋下；這樣把舊版本網址對調／逐筆改成正確網址時不會互相卡住（連結和「其他討論串」相同仍會擋）
+  v1.7.2
+   - Slack 新增討論串／新增版本：連結欄空白時，自動從內文抓「最後一個」Slack 留言連結（含 ?thread_ts=…&cid=… 完整保留），並提示可自行修改；手動輸入過就不再覆蓋
+   - 卡片上顯示目前版本的連結（縮短顯示、完整連結在提示與複製內容裡），切換日期時內文與連結一起換；Slack 多一顆「打開網址」，可直接跳到該則留言
+   - 內文裡的 Slack 留言連結改以「Slack 留言連結」短標籤顯示，不再一長串網址；滑過可看完整網址
+  v1.7.1
+   - Slack 版本日期按鈕：長按（手機約 0.5 秒；電腦按住滑鼠或按右鍵）可修改該版本顯示的日期，儲存後按鈕自動依日期重新排序；卡片多版本時顯示一行「長按日期可修改」小提示
+  v1.7.0
+   - Threads（Notion）：關鍵字旁新增「結案」按鈕，點擊後關鍵字最前面加上「YYYY-MM-DD 已修復」（綠色）；已結案時按鈕變「取消結案」；皆有 5 秒「復原」
+   - Threads（Notion）：沒有「已修復」的 BUG 工單自動帶「尚未結案」關鍵字（橘色），搜尋「已修復」或「尚未結案」即可找出對應紀錄
+   - Threads（Slack）：標題相同的紀錄合併成一張卡片，關鍵字下方出現日期按鈕可切換版本，預設顯示最新版本；搜尋命中舊版本時自動切到該版本
+   - 編輯視窗新增「＋新增版本」；新增討論串遇到相同標題時，可選「更新原有內容」或「新增為新版本」
+   - 重複檢查：連結相同一律擋下；標題相同只有 Slack「新增版本」可以通過（Code.gs 同步調整）
+   - 內文裡不支援的 :emoji代號: 一律不記錄也不顯示（含公司自訂 emoji）；內建 emoji 擴充到約 480 個
   v1.6.2
    - 各模式預設只顯示最近 8 筆；往下滑到底部時自動分批載入（每次 20 筆），直到全部顯示。展開後標題改為「全部 XX（共 N 筆）」，順序為新到舊；底部另有「載入更多」按鈕（鍵盤／螢幕閱讀器可用）
    - 切換模式、切換來源篩選、輸入搜尋時回到預設 8 筆；分批載入時已展開的內文保持展開
@@ -59,7 +74,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.6.2">
+<meta name="app-version" content="v1.7.3">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -257,6 +272,22 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 .tbl .cl{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .bar .f{flex:1;min-width:160px}
+.st{display:inline-block;font-style:normal;font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 11px;margin-right:2px}
+.st.done{color:#2f7a4a;background:rgba(63,138,84,.15)}
+.st.open{color:var(--o3);background:rgba(245,143,91,.16)}
+.mini.sm.fin{color:#2f7a4a}
+.mini.sm.reopen{color:var(--mute)}
+@media(prefers-color-scheme:dark){.st.done{color:#8fdca8;background:rgba(143,220,168,.14)}.mini.sm.fin{color:#8fdca8}}
+.vers{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
+.vchip{font:inherit;font-size:12.5px;font-weight:700;border:0;cursor:pointer;color:var(--ink);background:var(--hi);box-shadow:var(--inset);border-radius:999px;padding:6px 14px}
+.vchip{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.urlsh{font-size:12px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;margin-top:10px}
+.urlsh b{color:var(--ink);font-weight:700}
+.vhint{font-size:11px;color:var(--mute);margin-left:2px}
+.vchip small{font-size:10.5px;margin-left:6px;opacity:.85;font-weight:700}
+.vchip.on{background:linear-gradient(135deg,var(--o1),var(--o2));color:#fff;box-shadow:0 6px 14px var(--sh)}
+.vchip:not(.on):hover{box-shadow:var(--raise)}
+input.f[readonly]{opacity:.7;cursor:not-allowed}
 .more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 6px}
 .more .note{margin:0}
 .toast{position:fixed;inset:auto auto 30px 50%;margin:0;border:0;transform:translate(-50%,30px);background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:999px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:400;max-width:92vw;text-align:center}
@@ -278,7 +309,7 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
   .hero .btn{margin-top:0;justify-self:start}
   .stat{margin-top:0}
   .search{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:30;box-shadow:var(--inset),0 12px 24px -10px var(--sh)}
-  .btn:not(.ghost):not(.danger),.mini.go,nav button[aria-selected=true],.tabs button[aria-selected=true],.seg button.on,.pen:not(.sh){background:linear-gradient(135deg,#cf4b14,#b23a0a);color:#fff}
+  .btn:not(.ghost):not(.danger),.mini.go,nav button[aria-selected=true],.tabs button[aria-selected=true],.seg button.on,.vchip.on,.pen:not(.sh){background:linear-gradient(135deg,#cf4b14,#b23a0a);color:#fff}
   :root{--o3:#c2410c}
 }
 @media(max-width:860px) and (prefers-color-scheme:dark){:root{--o3:#ff9a6b}}
@@ -331,7 +362,7 @@ textarea.f.auto{min-height:50px;resize:none;overflow:hidden;line-height:1.6;word
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.6.2';
+const VERSION = 'v1.7.3';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -341,7 +372,7 @@ const LOG_SEARCH = true;                // 不想記錄搜尋關鍵字就改成 
 const MODES = {
   tags:    { nav:'Account Tag',    short:'模式一 TAG',     title:'帳號 TAG 辭典',      desc:'帳號上的 TAG 查詢涵義工具', ph:'輸入或整串貼上 TAG（含變數值也能查）', add:'新增 TAG', what:'TAG' },
   events:  { nav:'Mixpanel Event', short:'模式二 Mixpanel', title:'Mixpanel Event 速查', desc:'輸入想查的內容，系統將為你找到適合查看的 Event Name。', ph:'例如：點擊、button、v2.user.clicked', add:'新增 Event', what:'Event' },
-  threads: { nav:'Threads',        short:'模式三 討論串',   title:'討論串捷徑',          desc:'快速查找討論串，並知道要 @ 哪位負責人', ph:'輸入主題或關鍵字，例如 VIP、廣告', add:'新增討論串', what:'討論串' }
+  threads: { nav:'Threads',        short:'模式三 討論串',   title:'討論串捷徑',          desc:'快速查找討論串，並知道要 @ 哪位負責人', ph:'輸入主題或關鍵字，例如 VIP、廣告、已修復', add:'新增討論串', what:'討論串' }
 };
 /* 表單欄位：[key, 標籤, 類型, 範例, {opt:選填, drag:可拖曳刪除}]；標籤含「選填」或 opt:true 即為選填，其餘一律必填 */
 const T_TR = ['translation','Translation 涵義','text','套利，利用活動規則漏洞不當取得獎勵'];
@@ -357,6 +388,7 @@ const F = {
   threads: [['title','標題','text','VIP 尊榮預約系統'],['platform','來源','select:slack,notion',''],['url','連結網址','text','https://swaglive.slack.com/…'],['note','內文','rich','貼上討論串內文（從 Slack 複製貼上會保留連結；:mega: 會自動轉成 📣）'],['mention','來自哪位同仁（會從內文自動帶入，可手動修改）','text','@fin.chang'],['keywords','關鍵字（逗號分隔）','text','廣告, 商務, MKT']],
   threadsEdit: [['title','標題','text','VIP 尊榮預約系統'],['platform','來源','select:slack,notion',''],['url','連結網址','text','https://swaglive.slack.com/…'],['mention','來自哪位同仁','text','@Ashley'],['keywords','關鍵字（逗號分隔）','text','廣告, 商務, MKT'],['note','內文','rich','貼上討論串的內文']]
 };
+F.threadsVer = [['title','標題（版本共用，不可修改）','text','',{ro:true}],['platform','來源','text','',{ro:true}],['url','連結網址','text','https://swaglive.slack.com/…'],['note','內文','rich','貼上這個版本的討論串內文（從 Slack 複製貼上會保留連結；:mega: 會自動轉成 📣）'],['mention','來自哪位同仁（會從內文自動帶入，可手動修改）','text','@fin.chang'],['keywords','關鍵字（逗號分隔）','text','廣告, 商務, MKT'],['date','日期（此版本）','date']];
 const SEED = {
   tags:[{id:'s1',tag:'fingerprint-pro:failed, suspicious',translation:'裝置FPID重複，不得享有新手優惠、導購優惠',related:'您好，經查詢，您的帳號由於不符合購買該優惠禮包的條件，請選擇購買其他禮包，其餘使用不受影響。\n此限制並非代表您已進行違規儲值，而是系統在帳號評估過程中，基於風險控管機制，對部分帳號先行關閉儲值功能以避免後續風險。\n\n相關判斷屬於平台風控機制的一環，判斷條件與細節無法對外說明，客服端亦無法人工調整，敬請見諒。'}],
   events:[{id:'e0',event:'v2.user.clicked',sub:'',info:'查用戶在時間段內點了什麼',keywords:'點, 點擊, 操作, click',category:'',note:''},
@@ -369,7 +401,7 @@ const SEED = {
 };
 
 /* ---------- Slack emoji 短代碼（內建常用，不依賴外部資源；公司自訂 emoji 會保留原文字） ---------- */
-const EMOJI = Object.fromEntries(`mega=📣 loudspeaker=📢 tada=🎉 confetti_ball=🎊 white_check_mark=✅ heavy_check_mark=✔️ ballot_box_with_check=☑️ x=❌ negative_squared_cross_mark=❎ warning=⚠️ no_entry=⛔ no_entry_sign=🚫 stop_sign=🛑 construction=🚧 rotating_light=🚨 bulb=💡 pushpin=📌 round_pushpin=📍 paperclip=📎 link=🔗 memo=📝 pencil=📝 pencil2=✏️ clipboard=📋 calendar=📆 date=📅 spiral_calendar_pad=🗓️ bell=🔔 no_bell=🔕 lock=🔒 unlock=🔓 key=🔑 gear=⚙️ wrench=🔧 hammer=🔨 tools=🛠️ hammer_and_wrench=🛠️ bug=🐛 mag=🔍 mag_right=🔎 bar_chart=📊 chart_with_upwards_trend=📈 chart_with_downwards_trend=📉 email=📧 envelope=✉️ incoming_envelope=📨 inbox_tray=📥 outbox_tray=📤 phone=☎️ telephone_receiver=📞 iphone=📱 computer=💻 desktop_computer=🖥️ keyboard=⌨️ hourglass=⌛ hourglass_flowing_sand=⏳ alarm_clock=⏰ watch=⌚ stopwatch=⏱️ bookmark=🔖 books=📚 book=📖 notebook=📓 ledger=📒 scroll=📜 newspaper=📰 file_folder=📁 open_file_folder=📂 page_facing_up=📄 page_with_curl=📃 card_index=📇 label=🏷️ receipt=🧾 gift=🎁 trophy=🏆 medal=🏅 first_place_medal=🥇 crown=👑 gem=💎 moneybag=💰 money_with_wings=💸 dollar=💵 credit_card=💳 coin=🪙 shopping_cart=🛒 package=📦 truck=🚚 house=🏠 office=🏢 earth_asia=🌏 earth_africa=🌍 earth_americas=🌎 globe_with_meridians=🌐 sunny=☀️ partly_sunny=⛅ cloud=☁️ umbrella=☂️ snowflake=❄️ zap=⚡ droplet=💧 rainbow=🌈 fire=🔥 sparkles=✨ star=⭐ star2=🌟 stars=🌠 dizzy=💫 boom=💥 collision=💥 rocket=🚀 eyes=👀 eye=👁️ brain=🧠 pray=🙏 thumbsup=👍 +1=👍 thumbsdown=👎 -1=👎 clap=👏 raised_hands=🙌 muscle=💪 ok_hand=👌 wave=👋 point_right=👉 point_left=👈 point_up=☝️ point_up_2=👆 point_down=👇 handshake=🤝 fist=✊ punch=👊 v=✌️ crossed_fingers=🤞 raised_hand=✋ hand=✋ open_hands=👐 writing_hand=✍️ raising_hand=🙋 bow=🙇 no_good=🙅 busts_in_silhouette=👥 bust_in_silhouette=👤 heart=❤️ green_heart=💚 blue_heart=💙 yellow_heart=💛 purple_heart=💜 orange_heart=🧡 black_heart=🖤 white_heart=🤍 broken_heart=💔 sparkling_heart=💖 smile=😄 smiley=😃 grinning=😀 grin=😁 laughing=😆 satisfied=😆 sweat_smile=😅 joy=😂 rofl=🤣 blush=😊 slightly_smiling_face=🙂 upside_down_face=🙃 wink=😉 relieved=😌 heart_eyes=😍 star-struck=🤩 kissing_heart=😘 yum=😋 stuck_out_tongue=😛 stuck_out_tongue_winking_eye=😜 smirk=😏 sunglasses=😎 nerd_face=🤓 thinking_face=🤔 neutral_face=😐 expressionless=😑 unamused=😒 roll_eyes=🙄 face_with_rolling_eyes=🙄 grimacing=😬 pensive=😔 disappointed=😞 worried=😟 confused=😕 slightly_frowning_face=🙁 persevere=😣 cry=😢 sob=😭 angry=😠 rage=😡 triumph=😤 scream=😱 fearful=😨 cold_sweat=😰 sweat=😓 tired_face=😫 weary=😩 sleeping=😴 zzz=💤 mask=😷 face_palm=🤦 facepalm=🤦 shrug=🤷 hugging_face=🤗 hugs=🤗 partying_face=🥳 pleading_face=🥺 saluting_face=🫡 zany_face=🤪 money_mouth_face=🤑 face_with_monocle=🧐 exploding_head=🤯 melting_face=🫠 innocent=😇 smiling_imp=😈 skull=💀 ghost=👻 alien=👽 robot_face=🤖 poop=💩 hankey=💩 100=💯 speech_balloon=💬 thought_balloon=💭 see_no_evil=🙈 hear_no_evil=🙉 speak_no_evil=🙊 white_circle=⚪ black_circle=⚫ red_circle=🔴 large_blue_circle=🔵 large_green_circle=🟢 large_yellow_circle=🟡 large_orange_circle=🟠 large_purple_circle=🟣 arrow_right=➡️ arrow_left=⬅️ arrow_up=⬆️ arrow_down=⬇️ arrow_forward=▶️ arrows_counterclockwise=🔄 repeat=🔁 new=🆕 free=🆓 up=🆙 ok=🆗 cool=🆒 sos=🆘 vs=🆚 heavy_plus_sign=➕ heavy_minus_sign=➖ question=❓ grey_question=❔ exclamation=❗ heavy_exclamation_mark=❗ grey_exclamation=❕ bangbang=‼️ interrobang=⁉️ information_source=ℹ️ 1234=🔢 hash=#️⃣ one=1️⃣ two=2️⃣ three=3️⃣ four=4️⃣ five=5️⃣ six=6️⃣ seven=7️⃣ eight=8️⃣ nine=9️⃣ keycap_ten=🔟 ticket=🎫 movie_camera=🎥 video_camera=📹 camera=📷 microphone=🎤 studio_microphone=🎙️ headphones=🎧 speaker=🔈 mute=🔇 loud_sound=🔊 tv=📺 radio=📻 video_game=🎮 dart=🎯 game_die=🎲 art=🎨 musical_note=🎵 notes=🎶 birthday=🎂 cake=🍰 coffee=☕ beer=🍺 beers=🍻 pizza=🍕 hamburger=🍔 fries=🍟 cookie=🍪 apple=🍎 strawberry=🍓 watermelon=🍉 car=🚗 bus=🚌 airplane=✈️ bike=🚲 dog=🐶 cat=🐱 rabbit=🐰 bear=🐻 panda_face=🐼 pig=🐷 monkey_face=🐵 monkey=🐒 penguin=🐧 chicken=🐔 unicorn_face=🦄 turtle=🐢 snake=🐍 whale=🐳 fish=🐟 octopus=🐙 bee=🐝 butterfly=🦋 cherry_blossom=🌸 rose=🌹 sunflower=🌻 tulip=🌷 four_leaf_clover=🍀 evergreen_tree=🌲 palm_tree=🌴 cactus=🌵 mushroom=🍄 moon=🌙 full_moon=🌕 comet=☄️ checkered_flag=🏁 triangular_flag_on_post=🚩`
+const EMOJI = Object.fromEntries(`mega=📣 loudspeaker=📢 tada=🎉 confetti_ball=🎊 white_check_mark=✅ heavy_check_mark=✔️ ballot_box_with_check=☑️ x=❌ negative_squared_cross_mark=❎ warning=⚠️ no_entry=⛔ no_entry_sign=🚫 stop_sign=🛑 construction=🚧 rotating_light=🚨 bulb=💡 pushpin=📌 round_pushpin=📍 paperclip=📎 link=🔗 memo=📝 pencil=📝 pencil2=✏️ clipboard=📋 calendar=📆 date=📅 spiral_calendar_pad=🗓️ bell=🔔 no_bell=🔕 lock=🔒 unlock=🔓 key=🔑 gear=⚙️ wrench=🔧 hammer=🔨 tools=🛠️ hammer_and_wrench=🛠️ bug=🐛 mag=🔍 mag_right=🔎 bar_chart=📊 chart_with_upwards_trend=📈 chart_with_downwards_trend=📉 email=📧 envelope=✉️ incoming_envelope=📨 inbox_tray=📥 outbox_tray=📤 phone=☎️ telephone_receiver=📞 iphone=📱 computer=💻 desktop_computer=🖥️ keyboard=⌨️ hourglass=⌛ hourglass_flowing_sand=⏳ alarm_clock=⏰ watch=⌚ stopwatch=⏱️ bookmark=🔖 books=📚 book=📖 notebook=📓 ledger=📒 scroll=📜 newspaper=📰 file_folder=📁 open_file_folder=📂 page_facing_up=📄 page_with_curl=📃 card_index=📇 label=🏷️ receipt=🧾 gift=🎁 trophy=🏆 medal=🏅 first_place_medal=🥇 crown=👑 gem=💎 moneybag=💰 money_with_wings=💸 dollar=💵 credit_card=💳 coin=🪙 shopping_cart=🛒 package=📦 truck=🚚 house=🏠 office=🏢 earth_asia=🌏 earth_africa=🌍 earth_americas=🌎 globe_with_meridians=🌐 sunny=☀️ partly_sunny=⛅ cloud=☁️ umbrella=☂️ snowflake=❄️ zap=⚡ droplet=💧 rainbow=🌈 fire=🔥 sparkles=✨ star=⭐ star2=🌟 stars=🌠 dizzy=💫 boom=💥 collision=💥 rocket=🚀 eyes=👀 eye=👁️ brain=🧠 pray=🙏 thumbsup=👍 +1=👍 thumbsdown=👎 -1=👎 clap=👏 raised_hands=🙌 muscle=💪 ok_hand=👌 wave=👋 point_right=👉 point_left=👈 point_up=☝️ point_up_2=👆 point_down=👇 handshake=🤝 fist=✊ punch=👊 v=✌️ crossed_fingers=🤞 raised_hand=✋ hand=✋ open_hands=👐 writing_hand=✍️ raising_hand=🙋 bow=🙇 no_good=🙅 busts_in_silhouette=👥 bust_in_silhouette=👤 heart=❤️ green_heart=💚 blue_heart=💙 yellow_heart=💛 purple_heart=💜 orange_heart=🧡 black_heart=🖤 white_heart=🤍 broken_heart=💔 sparkling_heart=💖 smile=😄 smiley=😃 grinning=😀 grin=😁 laughing=😆 satisfied=😆 sweat_smile=😅 joy=😂 rofl=🤣 blush=😊 slightly_smiling_face=🙂 upside_down_face=🙃 wink=😉 relieved=😌 heart_eyes=😍 star-struck=🤩 kissing_heart=😘 yum=😋 stuck_out_tongue=😛 stuck_out_tongue_winking_eye=😜 smirk=😏 sunglasses=😎 nerd_face=🤓 thinking_face=🤔 neutral_face=😐 expressionless=😑 unamused=😒 roll_eyes=🙄 face_with_rolling_eyes=🙄 grimacing=😬 pensive=😔 disappointed=😞 worried=😟 confused=😕 slightly_frowning_face=🙁 persevere=😣 cry=😢 sob=😭 angry=😠 rage=😡 triumph=😤 scream=😱 fearful=😨 cold_sweat=😰 sweat=😓 tired_face=😫 weary=😩 sleeping=😴 zzz=💤 mask=😷 face_palm=🤦 facepalm=🤦 shrug=🤷 hugging_face=🤗 hugs=🤗 partying_face=🥳 pleading_face=🥺 saluting_face=🫡 zany_face=🤪 money_mouth_face=🤑 face_with_monocle=🧐 exploding_head=🤯 melting_face=🫠 innocent=😇 smiling_imp=😈 skull=💀 ghost=👻 alien=👽 robot_face=🤖 poop=💩 hankey=💩 100=💯 speech_balloon=💬 thought_balloon=💭 see_no_evil=🙈 hear_no_evil=🙉 speak_no_evil=🙊 white_circle=⚪ black_circle=⚫ red_circle=🔴 large_blue_circle=🔵 large_green_circle=🟢 large_yellow_circle=🟡 large_orange_circle=🟠 large_purple_circle=🟣 arrow_right=➡️ arrow_left=⬅️ arrow_up=⬆️ arrow_down=⬇️ arrow_forward=▶️ arrows_counterclockwise=🔄 repeat=🔁 new=🆕 free=🆓 up=🆙 ok=🆗 cool=🆒 sos=🆘 vs=🆚 heavy_plus_sign=➕ heavy_minus_sign=➖ question=❓ grey_question=❔ exclamation=❗ heavy_exclamation_mark=❗ grey_exclamation=❕ bangbang=‼️ interrobang=⁉️ information_source=ℹ️ 1234=🔢 hash=#️⃣ one=1️⃣ two=2️⃣ three=3️⃣ four=4️⃣ five=5️⃣ six=6️⃣ seven=7️⃣ eight=8️⃣ nine=9️⃣ keycap_ten=🔟 ticket=🎫 movie_camera=🎥 video_camera=📹 camera=📷 microphone=🎤 studio_microphone=🎙️ headphones=🎧 speaker=🔈 mute=🔇 loud_sound=🔊 tv=📺 radio=📻 video_game=🎮 dart=🎯 game_die=🎲 art=🎨 musical_note=🎵 notes=🎶 birthday=🎂 cake=🍰 coffee=☕ beer=🍺 beers=🍻 pizza=🍕 hamburger=🍔 fries=🍟 cookie=🍪 apple=🍎 strawberry=🍓 watermelon=🍉 car=🚗 bus=🚌 airplane=✈️ bike=🚲 dog=🐶 cat=🐱 rabbit=🐰 bear=🐻 panda_face=🐼 pig=🐷 monkey_face=🐵 monkey=🐒 penguin=🐧 chicken=🐔 unicorn_face=🦄 turtle=🐢 snake=🐍 whale=🐳 fish=🐟 octopus=🐙 bee=🐝 butterfly=🦋 cherry_blossom=🌸 rose=🌹 sunflower=🌻 tulip=🌷 four_leaf_clover=🍀 evergreen_tree=🌲 palm_tree=🌴 cactus=🌵 mushroom=🍄 moon=🌙 full_moon=🌕 comet=☄️ checkered_flag=🏁 triangular_flag_on_post=🚩 cloud_with_rain=🌧️ thunder_cloud_and_rain=⛈️ snowman=⛄ fog=🌫️ tornado=🌪️ ocean=🌊 sun_with_face=🌞 new_moon=🌑 thermometer=🌡️ hot_face=🥵 cold_face=🥶 electric_plug=🔌 battery=🔋 low_battery=🪫 flashlight=🔦 candle=🕯️ door=🚪 elevator=🛗 department_store=🏬 convenience_store=🏪 bank=🏦 hospital=🏥 school=🏫 hotel=🏨 ambulance=🚑 fire_engine=🚒 police_car=🚓 taxi=🚕 train=🚆 metro=🚇 ship=🚢 anchor=⚓ fuelpump=⛽ vertical_traffic_light=🚦 traffic_light=🚥 world_map=🗺️ compass=🧭 mountain=⛰️ camping=🏕️ beach_with_umbrella=🏖️ tent=⛺ sunrise=🌅 city_sunset=🌆 night_with_stars=🌃 pill=💊 syringe=💉 stethoscope=🩺 adhesive_bandage=🩹 briefcase=💼 file_cabinet=🗄️ wastebasket=🗑️ scissors=✂️ straight_ruler=📏 triangular_ruler=📐 toolbox=🧰 magnet=🧲 test_tube=🧪 microscope=🔬 telescope=🔭 satellite=📡 satellite_antenna=📡 shield=🛡️ lock_with_ink_pen=🔏 closed_lock_with_key=🔐 chains=⛓️ relaxed=☺️ smiley_cat=😺 face_with_hand_over_mouth=🤭 shushing_face=🤫 face_with_raised_eyebrow=🤨 lying_face=🤥 drooling_face=🤤 sleepy=😪 dizzy_face=😵 face_vomiting=🤮 sneezing_face=🤧 face_with_thermometer=🤒 face_with_head_bandage=🤕 cowboy_hat_face=🤠 disguised_face=🥸 yawning_face=🥱 smiling_face_with_tear=🥲 face_holding_back_tears=🥹 pinching_hand=🤏 metal=🤘 call_me_hand=🤙 raised_back_of_hand=🤚 palms_up_together=🤲 heavy_dollar_sign=💲 currency_exchange=💱 recycle=♻️ arrow_upper_right=↗️ arrow_lower_right=↘️ arrow_heading_up=⤴️ arrow_heading_down=⤵️ back=🔙 end=🔚 on=🔛 soon=🔜 top=🔝 left_right_arrow=↔️ arrow_up_down=↕️ twisted_rightwards_arrows=🔀 copyright=©️ registered=®️ tm=™️ id=🆔 red_envelope=🧧 firecracker=🧨 fireworks=🎆 sparkler=🎇 balloon=🎈 ribbon=🎀 christmas_tree=🎄 santa=🎅 jack_o_lantern=🎃 lantern=🏮 izakaya_lantern=🏮 moon_cake=🥮 dumpling=🥟 fortune_cookie=🥠 takeout_box=🥡 bubble_tea=🧋 tea=🍵 sake=🍶 wine_glass=🍷 cocktail=🍸 tropical_drink=🍹 champagne=🍾 ice_cream=🍨 doughnut=🍩 chocolate_bar=🍫 candy=🍬 lollipop=🍭 popcorn=🍿 rice=🍚 ramen=🍜 sushi=🍣 bento=🍱 curry=🍛 spaghetti=🍝 egg=🥚 bacon=🥓 meat_on_bone=🍖 poultry_leg=🍗 taco=🌮 burrito=🌯 hot_dog=🌭 sandwich=🥪 bread=🍞 croissant=🥐 cheese_wedge=🧀 soccer=⚽ basketball=🏀 football=🏈 baseball=⚾ tennis=🎾 volleyball=🏐 8ball=🎱 golf=⛳ bowling=🎳 boxing_glove=🥊 ski=🎿 snowboarder=🏂 surfer=🏄 swimmer=🏊 weight_lifter=🏋️ bicyclist=🚴 runner=🏃 tiger=🐯 lion_face=🦁 cow=🐮 horse=🐴 sheep=🐑 goat=🐐 elephant=🐘 mouse=🐭 hamster=🐹 fox_face=🦊 wolf=🐺 koala=🐨 frog=🐸 crocodile=🐊 dragon=🐉 dragon_face=🐲 dolphin=🐬 shark=🦈 crab=🦀 shrimp=🦐 squid=🦑 snail=🐌 ant=🐜 lady_beetle=🐞 spider=🕷️ bird=🐦 eagle=🦅 owl=🦉 duck=🦆 swan=🦢 parrot=🦜 dove=🕊️ seedling=🌱 herb=🌿 shamrock=☘️ maple_leaf=🍁 fallen_leaf=🍂 leaves=🍃 bouquet=💐 hibiscus=🌺 blossom=🌼 bomb=💣 knife=🔪 crystal_ball=🔮 nazar_amulet=🧿 yin_yang=☯️ peace_symbol=☮️ atom_symbol=⚛️`
   .split(/\s+/).filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const TONE = {2:'🏻',3:'🏼',4:'🏽',5:'🏾',6:'🏿'};
 function emojify(s){   // :mega: → 📣；:+1::skin-tone-3: → 👍🏽；找不到的短代碼（公司自訂 emoji）保留原文
@@ -389,10 +421,30 @@ function emojify(s){   // :mega: → 📣；:+1::skin-tone-3: → 👍🏽；找
   }
   return out;
 }
+function stripEmojiCodes(s){   // 清除認不得的 :emoji代號:（含公司自訂 emoji）；只處理「:英文代號:」，時間（12:30:45）、網址、一般文字不受影響
+  s = String(s ?? ''); if(s.indexOf(':') < 0) return s;
+  let out = '', i = 0;
+  while(i < s.length){
+    if(s[i] === ':' && !/[A-Za-z0-9]/.test(out.slice(-1))){
+      const m = /^:[A-Za-z0-9_+\-]*[A-Za-z][A-Za-z0-9_+\-]*:/.exec(s.slice(i, i + 64));
+      if(m){
+        let j = i + m[0].length;
+        const t = /^:skin-tone-[2-6]:/.exec(s.slice(j, j + 16)); if(t) j += t[0].length;
+        if(!/[A-Za-z0-9]/.test(s[j] || '')){
+          if((out === '' || /\s$/.test(out)) && s[j] === ' ') j++;   // 前面是行首或空白時，順手吃掉後面的一個空白
+          i = j; continue;
+        }
+      }
+    }
+    out += s[i++];
+  }
+  return out;
+}
+function cleanEmoji(s){ return stripEmojiCodes(emojify(s)); }   // 認得的轉成 emoji，認不得的直接移除
 function wireEmoji(el, after){   // 輸入框內即時轉換，並保持游標位置
   el.addEventListener('input', () => {
-    const v = el.value, nv = emojify(v);
-    if(nv !== v){ const c = emojify(v.slice(0, el.selectionStart)).length; el.value = nv; el.setSelectionRange(c, c); }
+    const v = el.value, nv = cleanEmoji(v);
+    if(nv !== v){ const c = cleanEmoji(v.slice(0, el.selectionStart)).length; el.value = nv; el.setSelectionRange(c, c); }
     if(after) after();
   });
 }
@@ -462,8 +514,14 @@ function hl(s, q){   // 轉義後，把搜尋關鍵字用 <mark> 標色（只標
   return s.split(re).map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
 }
 const RICH_RE = /(\[[^\]\n]+\]\(https?:\/\/(?:[^()\s]|\([^()\s]*\))+\)|`[^`\n]+`|https?:\/\/[^\s<>\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]+)/g;
+const SLACK_MSG_RE = /^https?:\/\/[^\s/]*slack\.com\/archives\/[A-Z0-9]+\/p\d+/i;
+function slackLinks(text){   // 內文裡的 Slack 留言連結（依出現順序；含 [文字](網址) 的網址；完整保留 ?thread_ts=…&cid=…）
+  const out = []; String(text || '').replace(/https?:\/\/[^\s<>()\[\]\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]+/g, m => { const u = trimUrl(m); if(SLACK_MSG_RE.test(u)) out.push(u); return m; });
+  return out;
+}
+const urlShort = u => { try{ const x = new URL(u); let t = x.pathname.replace(/^\/archives\//, '').replace(/\/+$/, ''); if(/slack\.com$/i.test(x.hostname) && /\/p\d+/.test(x.pathname)) t = '留言 ' + t.split('/').pop() + (x.searchParams.get('thread_ts') ? '（串內回覆）' : ''); else t = x.hostname + x.pathname.replace(/\/+$/, ''); return t.length > 56 ? t.slice(0, 55) + '…' : t; }catch(_){ return u.length > 56 ? u.slice(0, 55) + '…' : u; } };
 function rich(s, q=''){ // 內文：保留換行；[文字](網址)、網址轉成連結；`程式碼` 等寬顯示；:emoji: 轉成圖示
-  return emojify(String(s||'')).split(RICH_RE).map(p=>{
+  return cleanEmoji(String(s||'')).split(RICH_RE).map(p=>{
     let m = p.match(/^\[([^\]]+)\]\((https?:\/\/.+)\)$/);
     if(m) return `<a href="${esc(m[2])}" target="_blank" rel="noopener">${hl(m[1], q)}</a>`;
     m = p.match(/^`([^`]+)`$/);
@@ -473,6 +531,7 @@ function rich(s, q=''){ // 內文：保留換行；[文字](網址)、網址轉�
       for(;;){ const c = u.slice(-1), open = (u.match(/\(/g) || []).length, close = (u.match(/\)/g) || []).length;
         if(/[.,;:!?\]'"]/.test(c) || (c === ')' && close > open)) u = u.slice(0, -1); else break; }
       const t = p.slice(u.length);
+      if(SLACK_MSG_RE.test(u)) return `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">Slack 留言連結 ↗</a>${hl(t, q)}`;
       return `<a href="${esc(u)}" target="_blank" rel="noopener">${hl(u, q)}</a>${hl(t, q)}`;
     }
     return hl(p, q);
@@ -489,7 +548,7 @@ function trimUrl(p){
 }
 function mdToHtml(md){   // 純文字（含 [文字](網址)、`程式碼`、網址）→ 編輯器內的 HTML
   const tip = ' title="Ctrl／⌘＋點擊開啟連結"';
-  return emojify(String(md || '')).split(RICH_RE).map(p => {
+  return cleanEmoji(String(md || '')).split(RICH_RE).map(p => {
     let m = p.match(/^\[([^\]]+)\]\((https?:\/\/.+)\)$/);
     if(m) return `<a href="${esc(m[2])}"${tip}>${esc(m[1])}</a>${ZW}`;
     m = p.match(/^`([^`]+)`$/);
@@ -513,7 +572,7 @@ function edToMd(ed){   // 編輯器 → 儲存用的純文字
     if(block && !out.endsWith('\n')) out += '\n';
   });
   walk(ed);
-  return out.replace(/[\u200b]/g, '').replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+  return cleanEmoji(out.replace(/[\u200b]/g, '').replace(/\u00a0/g, ' ').replace(/\n+$/, ''));
 }
 function htmlToMd(html, base = ''){   // 貼上的 HTML（例如 Slack 複製）→ 純文字，並保留連結
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -572,8 +631,8 @@ function codeAutoWrap(){   // 剛打完 `程式碼` 的結尾反引號 → 套�
 function emojiAtCaret(){   // 剛打完 :短代碼: → 換成 emoji，游標位置保持
   const sel = getSelection(), n = sel.anchorNode;
   if(!n || n.nodeType !== 3) return;
-  const v = n.nodeValue, nv = emojify(v);
-  if(nv !== v){ const c = emojify(v.slice(0, sel.anchorOffset)).length; n.nodeValue = nv; caretTo(n, c); }
+  const v = n.nodeValue, nv = cleanEmoji(v);
+  if(nv !== v){ const c = cleanEmoji(v.slice(0, sel.anchorOffset)).length; n.nodeValue = nv; caretTo(n, c); }
 }
 function setEditor(ed, md){ ed.innerHTML = mdToHtml(md); ed._sync(); ed.focus(); const sel = getSelection(), r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
 function initEditor(ed){
@@ -631,7 +690,8 @@ async function load(){
   loaded = true; afterLoad();
 }
 function afterLoad(){ $('#setBtn').hidden = !(user && isAdmin()); render(); if($('#adm').open) renderAdm(); }
-async function write(op, sheet, row, idx){
+async function write(op, sheet, row, idx, extra){
+  if(sheet === 'threads' && op !== 'delete' && op !== 'restore' && !row.date) row.date = verDate(row) || todayStr();   // 舊資料第一次被改時，先把「原本的日期」固定下來，避免之後日期跟著更新時間跑掉
   if(!GAS_URL){
     const arr = data[sheet]; row.updated = new Date().toISOString();
     if(op==='add'){ row.id='l'+Date.now()+Math.floor(Math.random()*99); arr.push(row); }
@@ -639,9 +699,9 @@ async function write(op, sheet, row, idx){
     else{ const i=arr.findIndex(x=>x.id===row.id); if(i>-1){ op==='delete' ? arr.splice(i,1) : arr[i]=row; } }
     saveLocal(); afterLoad(); return true;
   }
-  try{ await api(op, {sheet, row}); await load(); return true; }
+  try{ const j = await api(op, {sheet, row, ...(extra || {})}); if(op === 'add' && j.id) row.id = j.id; await load(); return true; }
   catch(e){
-    if(e.code === 'duplicate'){ toast(sheet === 'tags' ? '資料庫已有相同的 TAG，已重新載入最新資料' : '資料庫已有相同標題或連結的討論串，已重新載入最新資料'); load(); }
+    if(e.code === 'duplicate'){ toast(sheet === 'tags' ? '資料庫已有相同的 TAG，已重新載入最新資料' : '資料庫已有相同連結（或相同標題）的討論串，已重新載入最新資料'); load(); }
     else toast('寫入失敗：' + e.message);
     return false;
   }
@@ -822,6 +882,113 @@ function formatReminders(str, excludeIds){   // 新增 TAG 時：是否符合（
   return out;
 }
 
+/* ---------- 討論串：日期、版本分組、Notion 結案狀態 ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const todayStr = () => dstr(new Date());
+const isSlack = x => String(x.platform || '').toLowerCase() === 'slack';
+const isNotion = x => String(x.platform || '').toLowerCase() === 'notion';
+const ntitle = t => String(t || '').trim().toLowerCase();
+function verDate(x){   // 版本日期：有 date 欄就用；舊資料沒有就用最後更新日（本地時區）
+  const d = String(x.date || '').trim(); if(/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
+  const u = String(x.updated || ''); if(u){ const t = new Date(u); if(!isNaN(t)) return dstr(t); }
+  return '';
+}
+const OPEN_KW = '尚未結案', isDoneTok = t => /已修復/.test(t);
+const doneOf = x => split(x.keywords).some(isDoneTok);
+function effKw(x){   // Notion 的有效關鍵字：狀態永遠排第一；沒有「已修復」就視為「尚未結案」
+  const toks = split(x.keywords), done = toks.filter(isDoneTok), rest = toks.filter(t => !isDoneTok(t) && t !== OPEN_KW);
+  return done.length ? [done[0], ...rest] : [OPEN_KW, ...rest];
+}
+const kwStr = x => isNotion(x) ? effKw(x).join(', ') : String(x.keywords || '');
+function normStatus(platform, kw){   // 存檔前：Notion 的狀態關鍵字放最前面（沒有已修復就補「尚未結案」）
+  if(String(platform || '').toLowerCase() !== 'notion') return String(kw || '').trim();
+  return effKw({keywords:kw}).join(', ');
+}
+const setDone = x => [`${todayStr()} 已修復`, ...split(x.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW)].join(', ');
+const unsetDone = x => [OPEN_KW, ...split(x.keywords).filter(t => !isDoneTok(t) && t !== OPEN_KW)].join(', ');
+function thGroups(rows){   // Slack 標題相同 → 同一張卡片的多個版本（新→舊）；其餘每筆各自一張
+  const m = new Map();
+  (rows || []).forEach((x, i) => {
+    const nt = ntitle(x.title), k = (isSlack(x) && nt) ? 's:' + nt : 'r:' + x.id;
+    let g = m.get(k); if(!g){ g = {key:k, rows:[], max:i}; m.set(k, g); }
+    g.rows.push({x, i}); g.max = i;
+  });
+  return [...m.values()].map(g => { g.rows.sort((a, b) => verDate(b.x).localeCompare(verDate(a.x)) || b.i - a.i); return g; });
+}
+const gidsOf = row => { const g = thGroups(data.threads).find(g => g.rows.some(r => r.x.id === row.id)); return g ? g.rows.map(r => r.x.id) : [row.id]; };
+const thSel = {};   // 卡片目前選中的版本：群組代號 → 資料 id
+const pickSel = (g, bestId) => { const f = id => id && g.rows.find(r => r.x.id === id); return (f(thSel[g.key]) || f(bestId) || g.rows[0]).x; };
+function threadDup(o, selfId, groupIds = [], urlOnly = false){   // 連結相同一律算重複；標題相同要看情況（Slack 可新增為新版本）
+  const nu = norm(o.url), nt = ntitle(o.title);
+  const u = nu && data.threads.find(x => x.id !== selfId && !groupIds.includes(x.id) && norm(x.url) === nu);   // 同一張卡片的其他版本不算連結重複
+  if(u) return {by:'url', row:u};
+  if(urlOnly || !nt) return null;
+  const same = data.threads.filter(x => x.id !== selfId && !groupIds.includes(x.id) && ntitle(x.title) === nt);
+  if(!same.length) return null;
+  const latest = same.map(x => ({x, i:data.threads.indexOf(x)})).sort((a, b) => verDate(b.x).localeCompare(verDate(a.x)) || b.i - a.i)[0].x;
+  return {by:'title', row:latest, count:same.length, versionable: String(o.platform || '').toLowerCase() === 'slack' && same.every(isSlack)};
+}
+function verChips(g, sel){
+  if(g.rows.length < 2) return '';
+  const yr = String(new Date().getFullYear()), cnt = {}, seq = {}, dc = {};
+  g.rows.forEach(r => { const d = verDate(r.x); cnt[d] = (cnt[d] || 0) + 1; });
+  [...g.rows].sort((a, b) => a.i - b.i).forEach(r => { const d = verDate(r.x); dc[d] = (dc[d] || 0) + 1; seq[r.x.id] = dc[d]; });
+  return `<div class="vers" role="group" aria-label="版本（日期）">${g.rows.map((r, idx) => {
+    const d = verDate(r.x); let lab = !d ? '舊版' : (d.slice(0, 4) === yr ? d.slice(5).replace('-', '/') : d.replace(/-/g, '/'));
+    if(d && cnt[d] > 1) lab += ` (${seq[r.x.id]})`;
+    const on = r.x.id === sel.id;
+    return `<button type="button" class="vchip${on ? ' on' : ''}" data-ver="${esc(r.x.id)}" data-gk="${esc(g.key)}" aria-pressed="${on}" title="${esc(d || '')}">${esc(lab)}${idx === 0 ? '<small>最新</small>' : ''}</button>`;
+  }).join('')}<span class="vhint">長按日期可修改</span></div>`;
+}
+function editVerDate(id){   // 長按日期按鈕：只改這個版本的顯示日期
+  const row = data.threads.find(x => x.id === id); if(!row) return;
+  form({ title:'修改版本日期｜' + cut(row.title, 24), cols:[['date', '此版本的日期', 'date']], v:{date: verDate(row)},
+    info:'<div class="cfx"><p>只會改這個版本的日期，內容不變；卡片上的日期按鈕會依新日期重新排序，最新日期的排最前面。</p></div>',
+    onSave: async o => {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '')){ toast('請選擇有效日期'); return false; }
+      if(o.date === verDate(row)) return true;
+      if(await write('update', 'threads', {...row, date:o.date})){ thSel['s:' + ntitle(row.title)] = row.id; render(); toast('已更新日期為 ' + o.date); logS('threads', '改版本日期', row.title + ' ' + o.date); return true; }
+      return false;
+    } });
+}
+let vTimer = null, vLong = false;   // 長按偵測：按住 0.5 秒開啟日期編輯，放開後不再當成一般點擊
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('.vchip'); if(!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  vLong = false; clearTimeout(vTimer);
+  vTimer = setTimeout(() => { vLong = true; if(navigator.vibrate) try{ navigator.vibrate(15); }catch(_){} editVerDate(b.dataset.ver); }, 520);
+});
+['pointerup','pointercancel','pointerleave','pointermove'].forEach(ev => document.addEventListener(ev, e => { if(ev === 'pointermove' && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) < 4) return; clearTimeout(vTimer); }, true));
+document.addEventListener('click', e => { if(vLong && e.target.closest && e.target.closest('.vchip')){ e.stopImmediatePropagation(); e.preventDefault(); } vLong = false; }, true);
+document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('.vchip'); if(b){ e.preventDefault(); clearTimeout(vTimer); vLong = false; editVerDate(b.dataset.ver); } });
+function kwHtml(x, q){
+  if(!isNotion(x)){ const t = split(x.keywords); return `<i>${hl(t.join(', ') || '尚無關鍵字', q)}</i>`; }
+  const toks = effKw(x), st = toks[0], rest = toks.slice(1);
+  return `<span class="st ${isDoneTok(st) ? 'done' : 'open'}">${hl(st, q)}</span>` + (rest.length ? `<i>${hl(rest.join(', '), q)}</i>` : '');
+}
+function thCard(g, x, q = ''){
+  const nt = isNotion(x), done = nt && doneOf(x);
+  return `<article class="card" data-cid="${esc(x.id)}">
+      <h3>${hl(x.title, q)}</h3>
+      <div class="chips" style="margin:10px 0 8px">${platBadge(x.platform)}${split(x.mention).map(t=>`<button class="chip" data-copy="${esc(t)}" data-act="複製@對象" data-ref="${esc(x.title)} → ${esc(t)}" title="複製 @ 名稱">${hl(t, q)}</button>`).join('')}</div>
+      <div class="kwline">${kwHtml(x, q)}<button class="mini sm" data-addkwth="${esc(x.id)}">＋新增關鍵字</button>${nt ? `<button class="mini sm ${done ? 'reopen' : 'fin'}" data-closeth="${esc(x.id)}">${done ? '取消結案' : '結案'}</button>` : ''}</div>
+      ${verChips(g, x)}
+      ${x.note?`<div class="bodywrap"><div class="body">${rich(x.note, q)}</div><button class="arrow" hidden data-toggle aria-label="展開或收合" aria-expanded="false">▾</button></div><button class="mini sm collapse" type="button" data-collapse hidden>收合 ▴</button>`:''}
+      <div class="row">${!x.url ? '<span class="note" style="margin:0">尚未填連結</span>' : nt
+        ? `<button class="mini go" data-open="${esc(x.url)}" data-ref="${esc(x.title)}">打開網址</button>`
+        : `<button class="mini go" data-copy="${esc(x.url)}" data-msg="已複製連結" data-act="複製連結" data-ref="${esc(x.title)}">複製連結</button><button class="mini" data-open="${esc(x.url)}" data-ref="${esc(x.title)}">打開網址</button>`}</div>
+      ${x.url ? `<span class="urlsh" title="${esc(x.url)}"><b>${g.rows.length > 1 ? esc(verDate(x)) + ' 版連結：' : '連結：'}</b>${esc(urlShort(x.url))}</span>` : ''}
+      ${shareBtn('threads', x.id)}${penBtn('data-edit="'+esc(x.id)+'"', 'top')}</article>`;
+}
+async function toggleClose(id){   // 結案／取消結案：改關鍵字，底部 5 秒可復原
+  const row = data.threads.find(x => x.id === id); if(!row) return;
+  const closing = !doneOf(row), snap = {...row};
+  if(await write('update', 'threads', {...row, keywords: closing ? setDone(row) : unsetDone(row)})){
+    logS('threads', closing ? '結案' : '取消結案', row.title);
+    toast((closing ? '已結案「' : '已取消結案「') + cut(row.title, 22) + '」', {action:'復原', ms:5000, onAction: async () => { if(await write('update', 'threads', snap)){ toast('已復原'); logS('threads', '復原', row.title); } }});
+  }
+}
+
 /* ---------- 畫面 ---------- */
 function paintChrome(){
   const m = MODES[mode];
@@ -893,27 +1060,22 @@ function render(){
       n = r.length; html = r.length ? r.map(g => erow(g, q)).join('') : notFound('Event', suggHtml(nearest(q, Object.values(g), o => [o.name, o.head?.category, ...split(o.head?.keywords), o.head?.info]).map(o => ({q:o.name, html:`<b>${esc(o.name)}</b> ｜ ${esc(cut(o.head?.info || '', 40))}`}))));
     }
   }else{
-    const all = data.threads || [], plat = x => String(x.platform || '').toLowerCase();
-    const base = q ? rank(all, q, x => [[x.title, 0], [x.keywords, 1], [x.mention, 1], [x.platform, 2], [x.note, 3]]) : [...all].reverse();
-    const cnt = {all:base.length, slack:base.filter(x => plat(x) === 'slack').length, notion:base.filter(x => plat(x) === 'notion').length};
-    let r = thFilter === 'all' ? base : base.filter(x => plat(x) === thFilter);
-    if(fk){ const rec = all.find(x => x.id === fk); if(rec) r = [rec, ...r.filter(x => x.id !== fk)]; }
+    const all = data.threads || [], groups = thGroups(all), pf = g => String(g.rows[0].x.platform || '').toLowerCase();
+    const base = groups.map(g => {
+      let best = null;
+      if(q) g.rows.forEach(r => { const sc = fuzzy(q, [[r.x.title,0],[kwStr(r.x),1],[r.x.mention,1],[r.x.platform,2],[r.x.note,3]]); if(sc >= 0 && (!best || sc < best.sc)) best = {sc, id:r.x.id}; });
+      return {g, best};
+    }).filter(o => !q || o.best).sort((a, b) => q ? (a.best.sc - b.best.sc || b.g.max - a.g.max) : b.g.max - a.g.max);
+    const cnt = {all:base.length, slack:base.filter(o => pf(o.g) === 'slack').length, notion:base.filter(o => pf(o.g) === 'notion').length};
+    let r = thFilter === 'all' ? base : base.filter(o => pf(o.g) === thFilter);
+    if(fk){ const fo = base.find(o => o.g.rows.some(rr => rr.x.id === fk)); if(fo){ thSel[fo.g.key] = fk; r = [fo, ...r.filter(o => o !== fo)]; } }
     const totalN = r.length; if(!q) r = r.slice(0, lim);
     if(q) n = r.length;
     const seg = all.length ? `<div class="seg" role="group" aria-label="來源篩選">${[['all','全部'],['slack','Slack'],['notion','Notion']].map(([k, l]) => `<button type="button" class="${thFilter === k ? 'on' : ''}" data-thf="${k}" aria-pressed="${thFilter === k}">${l}<small>${cnt[k]}</small></button>`).join('')}</div>` : '';
-    const card = x => `<article class="card" data-cid="${esc(x.id)}">
-      <h3>${hl(x.title, q)}</h3>
-      <div class="chips" style="margin:10px 0 8px">${platBadge(x.platform)}${split(x.mention).map(t=>`<button class="chip" data-copy="${esc(t)}" data-act="複製@對象" data-ref="${esc(x.title)} → ${esc(t)}" title="複製 @ 名稱">${hl(t, q)}</button>`).join('')}</div>
-      <div class="kwline"><i>${hl(split(x.keywords).join(', ') || '尚無關鍵字', q)}</i><button class="mini sm" data-addkwth="${x.id}">＋新增關鍵字</button></div>
-      ${x.note?`<div class="bodywrap"><div class="body">${rich(x.note, q)}</div><button class="arrow" hidden data-toggle aria-label="展開或收合" aria-expanded="false">▾</button></div><button class="mini sm collapse" type="button" data-collapse hidden>收合 ▴</button>`:''}
-      <div class="row">${!x.url ? '<span class="note" style="margin:0">尚未填連結</span>' : plat(x) === 'notion'
-        ? `<button class="mini go" data-open="${esc(x.url)}" data-ref="${esc(x.title)}">打開網址</button>`
-        : `<button class="mini go" data-copy="${esc(x.url)}" data-msg="已複製連結" data-act="複製連結" data-ref="${esc(x.title)}">複製連結</button>`}</div>
-      ${shareBtn('threads', x.id)}${penBtn('data-edit="'+esc(x.id)+'"', 'top')}</article>`;
-    html = r.map(card).join('');
+    html = r.map(o => thCard(o.g, pickSel(o.g, o.best && o.best.id), q)).join('');
     if(!r.length){
       if(thFilter !== 'all' && base.length) html = `<div class="empty">這個來源沒有符合的結果（全部有 ${base.length} 筆）。<br><button class="linkbtn" data-thf="all">看全部</button></div>`;
-      else if(q) html = notFound('討論串', suggHtml(nearest(q, all, x => [x.title, ...split(x.keywords), x.mention]).map(x => ({q:x.title, html:`<b>${esc(x.title)}</b> ｜ ${esc(x.platform)}`}))));
+      else if(q) html = notFound('討論串', suggHtml(nearest(q, groups, g => [g.rows[0].x.title, ...g.rows.flatMap(rr => split(kwStr(rr.x))), g.rows[0].x.mention]).map(g => ({q:g.rows[0].x.title, html:`<b>${esc(g.rows[0].x.title)}</b> ｜ ${esc(g.rows[0].x.platform)}`}))));
       else html = '<div class="empty">還沒有討論串，按左側「新增討論串」建立第一筆。</div>';
     }else if(!q) html = `<p class="note" style="margin:0">${lim > BASE ? '全部討論串（共 ' + totalN + ' 筆）' : (fk ? '分享給你的卡片已置頂；以下是最近新增的討論串' : '最近新增的討論串')}</p>` + html + moreBox(totalN, r.length);
     html = seg + html;
@@ -925,8 +1087,9 @@ function render(){
     c.classList.add('focus');
     if(!shareFocus.shown){ shareFocus.shown = true; c.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(() => { c.classList.remove('focus'); if(shareFocus && shareFocus.key === fk) shareFocus = null; }, 4500); }
   });
-  requestAnimationFrame(() => document.querySelectorAll('.body').forEach(b => { const a = b.parentElement.querySelector('.arrow'); if(a){ a.hidden = !(b.scrollHeight > b.clientHeight + 2); b.classList.toggle('clickable', !a.hidden); } }));
+  fitBodies();
 }
+function fitBodies(){ requestAnimationFrame(() => document.querySelectorAll('.body').forEach(b => { const a = b.parentElement.querySelector('.arrow'); if(a){ a.hidden = !(b.scrollHeight > b.clientHeight + 2); b.classList.toggle('clickable', !a.hidden); } })); }
 
 /* ---------- 通用表單：必填檢查、寫入成功才關閉 ---------- */
 const optOf = c => !!(c[4] && c[4].opt) || /選填/.test(c[1]);
@@ -941,7 +1104,8 @@ function fieldHtml(c, v){
   else if(t === 'taginput') ctl = `<input class="f" id="${id}" name="${k}" value="${esc(v[k])}" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}">${PREV(k)}`;
   else if(t === 'chips') ctl = `<div class="tagrow"><div class="chipbox" id="chipbox"></div>${c[4]?.drag ? `<button class="trash" type="button" id="trash" aria-label="垃圾桶：把 TAG 拖曳到這裡即可刪除" title="把 TAG 拖曳到這裡即可刪除">${TRASH}</button>` : ''}</div><input type="hidden" name="${k}" id="${id}" value="${esc(v[k])}">`;
   else if(t.startsWith('select')) ctl = `<select class="f" id="${id}" name="${k}">${t.split(':')[1].split(',').map(o=>`<option ${v[k]===o?'selected':''}>${o}</option>`).join('')}</select>`;
-  else ctl = `<input class="f" id="${id}" name="${k}" value="${esc(v[k])}" placeholder="${esc(ph)}">`;
+  else if(t === 'date') ctl = `<input class="f" type="date" id="${id}" name="${k}" value="${esc(v[k])}">`;
+  else ctl = `<input class="f"${c[4]?.ro ? ' readonly' : ''} id="${id}" name="${k}" value="${esc(v[k])}" placeholder="${esc(ph)}">`;
   return `<div class="fld" data-k="${k}">${lab}${ctl}<div class="ferr" id="err_${k}"></div></div>`;
 }
 const curValues = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v)]));
@@ -967,10 +1131,10 @@ async function guardClose(){   // 有未儲存的內容時，先確認是否放�
   d.addEventListener('pointerdown', e => { if(!e.target.closest('.chipmenu')) d.querySelector('.chipmenu')?.remove(); }, true);
 })();
 /* onSave 回傳 true 才會關閉視窗；回傳其他值（失敗、或已切換成別的畫面）則保留視窗與已填內容 */
-function form({title, cols, v={}, onSave, onDelete, info='', back, after}){
+function form({title, cols, v={}, onSave, onDelete, info='', back, after, extra=[]}){
   const d = $('#dlg'), f = $('#form');
   f.innerHTML = `<button class="xbtn" type="button" data-close aria-label="關閉">✕</button><h2>${esc(title)}</h2><div class="fbody">${info}` + cols.map(c => fieldHtml(c, v)).join('') +
-    `</div><div class="acts"><button class="btn" value="ok" id="saveBtn">儲存</button><button class="btn ghost" value="cancel" formnovalidate>取消</button>${back?'<button class="btn ghost" type="button" id="backBtn">← 返回修改</button>':''}${onDelete?'<button class="btn danger sp" type="button" id="delBtn">刪除</button>':''}</div>`;
+    `</div><div class="acts"><button class="btn" value="ok" id="saveBtn">儲存</button><button class="btn ghost" value="cancel" formnovalidate>取消</button>${back?'<button class="btn ghost" type="button" id="backBtn">← 返回修改</button>':''}${extra.map((b, i) => `<button class="btn ghost" type="button" data-extra="${i}">${esc(b.label)}</button>`).join('')}${onDelete?'<button class="btn danger sp" type="button" id="delBtn">刪除</button>':''}</div>`;
   if(!d.open) d.showModal();
   d.querySelector('.chipmenu')?.remove();
   f.oninput = e => { const fl = e.target.closest('.fld'); if(fl){ fl.classList.remove('bad'); const er = fl.querySelector('.ferr'); if(er) er.textContent = ''; } };
@@ -995,6 +1159,7 @@ function form({title, cols, v={}, onSave, onDelete, info='', back, after}){
   const del = f.querySelector('#delBtn');
   if(del) del.onclick = async () => { if(await onDelete() !== false) d.close(); };
   const bk = f.querySelector('#backBtn'); if(bk) bk.onclick = back;
+  f.querySelectorAll('[data-extra]').forEach(b => b.onclick = () => extra[+b.dataset.extra].on());
   f.querySelectorAll('.editor').forEach(initEditor);
   if(after) after(f);
   snapForm(f);
@@ -1182,19 +1347,26 @@ function enableDrag(f, st){
 
 /* ---------- 討論串 ---------- */
 const norm = u => (u || '').trim().toLowerCase().replace(/\/+$/, '');
-const findThreadDup = (o, excludeId) => data.threads.find(x => x.id !== excludeId &&
-  ((norm(o.url) && norm(x.url) === norm(o.url)) || ((o.title || '').trim() && x.title.trim().toLowerCase() === o.title.trim().toLowerCase())));
 const mergeKw = (a, b) => [...new Set([...split(a), ...split(b)])].join(', ');
 /* 新增（target 有值 = 正在更新既有的重複討論串） */
 function threadNew(v = {}, target = null){
-  const st = {target, touched:!!target};
+  const st = {target, touched:!!target, gids: target ? gidsOf(target) : []};
   form({ title: target ? '更新原有討論串' : '新增討論串', cols:F.threads, v,
     info: target ? `<div class="cfx"><p>正在更新既有的「<b>${esc(target.title)}</b>」。你沒填的內容會保留原樣，關鍵字維持原有文字，可直接修改。</p></div>` : '',
     onSave: async o => {
-      const dup = findThreadDup(o, target?.id);
-      if(dup && !target){ toast('已有相同標題或連結的討論串，已帶入更新畫面'); threadFromDup(o, dup); return false; }
-      if(dup){ toast('已有另一筆相同標題或連結的討論串：' + dup.title); return false; }
+      o.keywords = normStatus(o.platform, o.keywords);
+      const dup = threadDup(o, target?.id, st.gids);
+      if(dup && !target){
+        if(dup.by === 'title' && dup.versionable){   // Slack 同標題：讓使用者自己選「更新」或「新增為新版本」
+          toast('已有相同標題的討論串，請選「更新原有內容」或「新增為新版本」');
+          const bx = document.querySelector('#dupbox_th'); if(bx) bx.scrollIntoView({block:'center', behavior:'smooth'});
+          return false;
+        }
+        toast('已有相同標題或連結的討論串，已帶入更新畫面'); threadFromDup(o, dup.row); return false;
+      }
+      if(dup){ toast('已有另一筆相同標題或連結的討論串：' + dup.row.title); return false; }
       if(target){ if(await write('update', 'threads', {...target, ...o})){ toast('已更新原有討論串'); logS('threads', '更新重複', o.title); return true; } return false; }
+      o.date = todayStr();
       if(await write('add', 'threads', o)){ toast('已儲存'); logS('threads', '新增', o.title); return true; }
       return false;
     },
@@ -1204,11 +1376,34 @@ function threadFromDup(cur, dup){   // 以原有資料為底，帶入使用者�
   const m = {...dup}; ['title','platform','url','note','mention'].forEach(k => { if((cur[k] || '').trim()) m[k] = cur[k]; });
   threadNew(m, dup);
 }
-function wirePlatform(f, st){   // 來源選 Notion：不需要「來自哪位同仁」，提示文字也改成 Notion 版
+/* 新增版本：標題固定，其餘欄位依這次更新內容填寫；儲存後卡片上方多一顆日期按鈕 */
+function threadNewVersion(base, cur = {}){
+  const st = {version:true, touched:false, gids:gidsOf(base)};
+  const v = {title:base.title, platform:'slack', url:cur.url || '', note:cur.note || '', mention:cur.mention || '', keywords: cur.keywords ?? base.keywords, date: cur.date || todayStr()};
+  form({ title:'新增版本｜' + cut(base.title, 28), cols:F.threadsVer, v,
+    info:`<div class="cfx"><p>為「<b>${esc(base.title)}</b>」新增一個版本。標題固定，其他欄位依這次的更新內容填寫；儲存後卡片上會多一顆日期按鈕，可隨時切換查看。</p></div>`,
+    onSave: async o => {
+      o.title = base.title; o.platform = 'slack';
+      const dup = threadDup(o, null, st.gids, true);
+      if(dup){ toast('這個連結已經存在：' + dup.row.title); return false; }
+      const row = {...o};
+      if(await write('add', 'threads', row, null, {asVersion:true})){
+        thSel['s:' + ntitle(base.title)] = row.id; render();
+        toast('已新增版本（' + row.date + '）'); logS('threads', '新增版本', base.title + ' ' + row.date); return true;
+      }
+      return false;
+    },
+    after: f => wireThread(f, st) });
+}
+async function startNewVersion(row){   // 從編輯視窗切到「新增版本」；有未儲存內容先確認
+  if(isDirty($('#form')) && !await ask({title:'放棄剛才填的內容嗎？', ok:'放棄並新增版本', cancel:'繼續編輯', html:'<p>目前編輯的內容還沒儲存，切換後會消失。</p>'})) return;
+  threadNewVersion(row);
+}
+function wirePlatform(f, st){   // 來源選 Notion：不需要「來自哪位同仁」，提示文字也改成 Notion 版；關鍵字自動帶「尚未結案」
   const sel = f.querySelector('#f_platform'), men = f.querySelector('#f_mention'), fl = men.closest('.fld'),
-        url = f.querySelector('#f_url'), ed = f.querySelector('#ed_note'), hint = f.querySelector('.edbar .note');
+        url = f.querySelector('#f_url'), ed = f.querySelector('#ed_note'), hint = f.querySelector('.edbar .note'), kw = f.querySelector('#f_keywords');
   let stash = '';
-  const apply = () => {
+  const apply = initial => {
     const nt = sel.value === 'notion';
     if(nt){ if(men.value) stash = men.value; men.value = ''; } else if(!men.value && stash) men.value = stash;
     fl.hidden = nt;
@@ -1217,39 +1412,66 @@ function wirePlatform(f, st){   // 來源選 Notion：不需要「來自哪位�
     ed.dataset.base = nt ? 'https://www.notion.so' : '';
     hint.textContent = nt ? '從 Notion 複製貼上會保留連結與清單；也可直接輸入 [文字](網址)' : '從 Slack 複製貼上會保留連結；也可直接輸入 [文字](網址)';
     st.notion = nt;
+    if(kw){
+      const t = split(kw.value);
+      if(nt){ if(!t.some(isDoneTok) && !t.includes(OPEN_KW)) kw.value = [OPEN_KW, ...t].join(', '); }
+      else if(initial !== true && t.includes(OPEN_KW) && !t.some(isDoneTok)) kw.value = t.filter(x => x !== OPEN_KW).join(', ');
+    }
   };
-  sel.addEventListener('change', apply); apply();
+  sel.addEventListener('change', () => apply()); apply(true);
 }
 function wireThread(f, st){
   wirePlatform(f, st);
-  const title = f.querySelector('#f_title'), url = f.querySelector('#f_url'), note = f.querySelector('#f_note'), men = f.querySelector('#f_mention');
+  const title = f.querySelector('#f_title'), url = f.querySelector('#f_url'), note = f.querySelector('#f_note'), men = f.querySelector('#f_mention'), plat = f.querySelector('#f_platform');
   f.querySelector('.fld[data-k="url"]').insertAdjacentHTML('afterend', '<div id="dupbox_th"></div>');
   const box = f.querySelector('#dupbox_th'); let timer;
   const check = () => {
-    const cur = {title:title.value, url:url.value}, dup = findThreadDup(cur, st.target?.id);
+    const cur = {title:title.value, url:url.value, platform:plat.value}, dup = threadDup(cur, st.target?.id, st.gids || [], !!st.version);
     if(!dup){ box.innerHTML = ''; return; }
-    const by = (norm(cur.url) && norm(dup.url) === norm(cur.url)) ? '連結網址' : '標題';
-    box.innerHTML = `<div class="dup hint" role="alert"><h4>已有相同的${by}</h4><div class="it"><b>${esc(dup.title)}</b><br>${esc(dup.platform)}｜${esc(dup.mention)}｜${esc(cut(emojify(dup.note || ''), 60))}</div>` +
-      (st.target ? '<p class="note">這會和另一筆既有討論串重複，請修改標題或連結。</p>' : '<div class="row"><button class="mini go" type="button">更新原有內容</button></div>') + '</div>';
-    const b = box.querySelector('button'); if(b) b.onclick = () => threadFromDup(curValues(f), dup);
+    const by = dup.by === 'url' ? '連結網址' : '標題', d = dup.row, canVer = !st.target && !st.version && dup.by === 'title' && dup.versionable;
+    box.innerHTML = `<div class="dup hint" role="alert"><h4>已有相同的${by}${dup.by === 'title' && dup.count > 1 ? `（${dup.count} 個版本）` : ''}</h4><div class="it"><b>${esc(d.title)}</b><br>${esc(d.platform)}｜${esc(d.mention)}｜${esc(verDate(d))}｜${esc(cut(cleanEmoji(d.note || ''), 60))}</div>` +
+      (st.target || st.version ? '<p class="note">這會和另一筆既有討論串重複，請修改連結。</p>'
+        : `<div class="row"><button class="mini go" type="button" data-x="upd">更新原有內容</button>${canVer ? '<button class="mini" type="button" data-x="ver">新增為新版本</button>' : ''}</div>${canVer ? '<p class="note">「更新原有內容」會覆蓋最新版本；「新增為新版本」會保留舊版本，並在卡片上多一顆日期按鈕。</p>' : ''}`) + '</div>';
+    const bu = box.querySelector('[data-x="upd"]'), bv = box.querySelector('[data-x="ver"]');
+    if(bu) bu.onclick = () => threadFromDup(curValues(f), d);
+    if(bv) bv.onclick = () => threadNewVersion(d, curValues(f));
   };
   [title, url].forEach(el => el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(check, 400); }));
+  plat.addEventListener('change', check);
+  const urlFld = f.querySelector('.fld[data-k="url"]'), urlHint = document.createElement('p'); urlHint.className = 'note'; urlHint.hidden = true; urlFld.appendChild(urlHint);
+  let urlTouched = !!url.value.trim();   // 使用者自己輸入過（或編輯時原本就有）就不覆蓋
+  url.addEventListener('input', () => { urlTouched = true; urlHint.hidden = true; });
+  const autoUrl = () => {   // 連結欄空白：從內文帶入「最後一個」Slack 留言連結（通常是最新那則）
+    if(urlTouched || st.notion || plat.value !== 'slack') return;
+    const ls = slackLinks(note.value); if(!ls.length) return;
+    const u = ls[ls.length - 1]; if(url.value === u) return;
+    url.value = u; url.closest('.fld').classList.remove('bad'); const er = url.closest('.fld').querySelector('.ferr'); if(er) er.textContent = '';
+    urlHint.textContent = ls.length > 1 ? `已從內文 ${ls.length} 個 Slack 連結中帶入最後一個（最新的留言），可自行修改` : '已從內文帶入 Slack 留言連結，可自行修改'; urlHint.hidden = false;
+    clearTimeout(timer); timer = setTimeout(check, 200);
+  };
   men.addEventListener('input', () => { st.touched = true; });     // 只有使用者手動輸入才會觸發；之後不再自動覆蓋
+  f.querySelector('#ed_note').addEventListener('input', autoUrl);
   f.querySelector('#ed_note').addEventListener('input', () => {   // 內文變動：第一行是「姓名 [時間]」就帶入同仁並移除該行
     if(st.touched || st.notion) return;
     const r = parseSender(note.value); if(!r) return;
     men.value = r.mention; men.closest('.fld').classList.remove('bad'); men.closest('.fld').querySelector('.ferr').textContent = '';
     setEditor(f.querySelector('#ed_note'), r.rest);
   });
-  check();
+  autoUrl(); check();
 }
-/* 編輯（維持原本的欄位與操作） */
+/* 編輯（維持原本的欄位與操作；有多個版本時多一個日期欄、標題固定；Slack 多一顆「＋新增版本」） */
 function threadEdit(row){
-  form({ title:'編輯｜' + MODES.threads.nav, cols:F.threadsEdit, v:row, onDelete: delFn('threads', row),
+  const gids = gidsOf(row), multi = gids.length > 1;
+  const cols = F.threadsEdit.map(c => (multi && c[0] === 'title') ? [c[0], '標題（多個版本共用，不可修改）', c[2], c[3], {ro:true}] : c);
+  if(multi) cols.splice(cols.findIndex(c => c[0] === 'url') + 1, 0, ['date', '日期（此版本）', 'date']);
+  form({ title:'編輯｜' + MODES.threads.nav + (multi ? '（' + verDate(row) + ' 版本）' : ''), cols, v:{...row, date:verDate(row)}, onDelete: delFn('threads', row),
+    extra: isSlack(row) ? [{label:'＋新增版本', on:() => startNewVersion(row)}] : [],
     onSave: async o => {
-      const dup = findThreadDup(o, row.id);
-      if(dup){ toast('已有相同標題或連結的討論串：' + dup.title); return false; }
-      if(await write('update', 'threads', {...row, ...o})){ toast('已儲存'); logS('threads', '編輯', o.title); return true; }
+      o.keywords = normStatus(o.platform, o.keywords);
+      const dup = threadDup(o, row.id, gids);
+      if(dup){ toast(dup.by === 'url' ? '已有相同連結的討論串：' + dup.row.title : '已有相同標題的討論串：' + dup.row.title); return false; }
+      const nr = {...row, ...o}; nr.date = multi ? o.date : (row.date || verDate(row) || todayStr());
+      if(await write('update', 'threads', nr)){ toast('已儲存'); logS('threads', '編輯', o.title); return true; }
       return false;
     },
     after: f => wirePlatform(f, {}) });
@@ -1286,7 +1508,7 @@ function addKwEvent(name){
 function addKwThread(id){
   const row = data.threads.find(x=>x.id===id); if(!row) return;
   form({ title:'新增關鍵字｜' + row.title, cols:F.kw, onSave: async o => {
-    const ok = await write('update','threads',{...row, keywords:mergeKw(row.keywords,o.keywords)});
+    const ok = await write('update','threads',{...row, keywords:normStatus(row.platform, mergeKw(row.keywords,o.keywords))});
     if(ok){ toast('已新增關鍵字'); logS('threads','新增關鍵字',row.title); } return ok; } });
 }
 function addSub(name){
@@ -1375,13 +1597,19 @@ function toggleBody(wrap){
 document.addEventListener('click', e => {
   const bd = e.target.closest('.body');   // 點內文文字 = 按右側 ▾；點連結或正在選取文字時不觸發
   if(bd && !e.target.closest('a') && !String(getSelection()).length){ toggleBody(bd.parentElement); return; }
-  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more]');
+  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more],[data-ver],[data-closeth]');
   if(!t) return;
   const d = t.dataset;
   if(d.m){ lim = BASE; mode=d.m; selEvent=null; shareFocus=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
   else if(d.share){ copy(shareLink(d.share, d.key), '已複製分享連結，同事點開就會定位到這張卡片'); logS(d.share, '複製分享連結', d.key); }
   else if(d.thf){ thFilter = d.thf; shareFocus = null; lim = BASE; render(); }
   else if(d.more !== undefined) loadMore();
+  else if(d.closeth) toggleClose(d.closeth);
+  else if(d.ver){   // 切換版本：只更新這張卡片，不影響其他卡片的展開狀態
+    const g = thGroups(data.threads).find(gg => gg.key === d.gk), x = g && g.rows.find(r => r.x.id === d.ver)?.x, card = t.closest('article.card');
+    if(!x || !card) return;
+    thSel[g.key] = x.id; card.outerHTML = thCard(g, x, $('#q').value.trim()); fitBodies();
+  }
   else if(d.sugg !== undefined){
     if(mode === 'events'){ $('#q').value = ''; openEvent(d.sugg); }
     else{ $('#q').value = d.sugg; selEvent = null; if(mode === 'threads') thFilter = 'all'; render(); }
@@ -1411,7 +1639,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if(e.target.id === 'admQ') fillTbl(); });
 document.addEventListener('change', e => { if(e.target.id === 'admSheet'){ admSheet = e.target.value; fillTbl(); } });
 let sTimer;
-$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; lim = BASE; render(); clearTimeout(sTimer); const v = $('#q').value.trim();
+$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; lim = BASE; Object.keys(thSel).forEach(k => delete thSel[k]); render(); clearTimeout(sTimer); const v = $('#q').value.trim();
   if(LOG_SEARCH && v.length >= 2) sTimer = setTimeout(() => logAct('搜尋', v), 1500); });
 $('#addBtn').onclick = () => openNew('');
 const clearQ = () => { lim = BASE; $('#q').value = ''; selEvent = null; render(); $('#q').focus(); };
