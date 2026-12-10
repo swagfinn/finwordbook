@@ -2,6 +2,11 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.8.0
+   - 上方功能列（Logo、模式切換、後台）改為固定在畫面最上方，往下滑也能直接切換模式；搜尋框跟著固定在功能列下方
+   - Account Tag：每個 TAG 旁多一顆分類按鈕「功能性／標示性」（未分類顯示灰色「未分類」，點一下選擇）；已分類的長按（電腦按右鍵）可改成另一種或取消分類
+   - Mixpanel Event：新增「開啟 Mixpanel Lexicon」按鈕（新視窗開啟）；每個 Event 可標記「Event／Profile」，已分類的長按可切換
+   - Sheet 新增欄位：tags 的 kinds、events 的 type（Code.gs v1.4.0 會自動補欄）
   v1.7.9
    - 討論串刪除加上二次確認：編輯視窗（鉛筆）按「刪除」會先跳確認視窗，確認後才下架；Slack 多版本只刪目前選中的版本，其他版本不受影響
    - 長按日期按鈕的「修改版本日期」視窗新增「刪除」（快速刪除此版本），同樣需二次確認；若是最後一個版本，確認視窗會提醒「整張卡片會消失」
@@ -90,7 +95,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.7.9">
+<meta name="app-version" content="v1.8.0">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +124,24 @@ body{font-family:var(--font);color:var(--ink);background:var(--bg);min-height:10
 .shell{max-width:1120px;margin:0 auto;background:var(--panel);border-radius:44px;box-shadow:var(--raise);padding:26px 38px 40px;position:relative;overflow:hidden;overflow:clip;transition:opacity .6s}
 body.locked .shell{opacity:0;pointer-events:none}
 .blob{position:absolute;right:-120px;top:120px;width:520px;height:520px;border-radius:46% 54% 50% 50%;background:linear-gradient(145deg,var(--o1),var(--o2));opacity:.16;pointer-events:none}
-header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:relative}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:60;margin:-26px -38px 0;padding:16px 38px;background:var(--panel);transition:box-shadow .2s}
+header.stuck{box-shadow:0 10px 24px -12px var(--sh)}
+:root{--hh:70px}
+.kind{font:inherit;font-size:11.5px;font-weight:700;border:0;cursor:pointer;border-radius:999px;padding:3px 10px;margin:0 8px 0 -2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;vertical-align:middle}
+.kind.u{color:var(--mute);background:var(--hi);box-shadow:var(--inset)}
+.kind.f{color:#2f6fb3;background:rgba(60,120,200,.14)}
+.kind.m{color:#8a4fb3;background:rgba(150,90,200,.14)}
+.kind.ev{color:#b3590f;background:rgba(245,143,91,.2)}
+.kind.pf{color:#2f7a4a;background:rgba(63,138,84,.15)}
+.tg{display:inline-flex;align-items:center;flex-wrap:nowrap;max-width:100%}
+.kmenu{position:fixed;z-index:90;background:var(--panel);border-radius:16px;box-shadow:var(--raise),0 0 0 1px rgba(0,0,0,.06);padding:6px;display:flex;flex-direction:column;min-width:150px}
+.kmenu button{font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);background:none;border:0;text-align:left;padding:10px 14px;border-radius:12px;cursor:pointer}
+.kmenu button:hover,.kmenu button:focus-visible{background:var(--hi)}
+.kmenu button.on::after{content:' ✓';color:var(--o3)}
+.kmenu .sep{height:1px;background:rgba(0,0,0,.08);margin:4px 8px}
+.kbadge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.kbadge.ev{color:#b3590f;background:rgba(245,143,91,.2)}.kbadge.pf{color:#2f7a4a;background:rgba(63,138,84,.15)}
+@media(prefers-color-scheme:dark){.kind.f{color:#9cc3f0}.kind.m{color:#d2a8f0}.kind.ev{color:#ffb98a}.kind.pf{color:#8fdca8}.kbadge.ev{color:#ffb98a}.kbadge.pf{color:#8fdca8}}
 .logo{font-weight:800;font-size:15px;letter-spacing:.02em;border:1.5px solid var(--ink);border-radius:999px;padding:9px 20px}
 nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
 nav button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:none;border:0;padding:10px 18px;border-radius:999px;cursor:pointer}
@@ -131,7 +153,7 @@ nav button:not([aria-selected=true]):hover{box-shadow:var(--inset)}
 .xbtn{position:absolute;top:18px;right:20px;width:36px;height:36px;font-size:14px}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.chip:focus-visible{outline:2.5px solid var(--o3);outline-offset:2px}
 main{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:42px;margin-top:44px;position:relative}
-.hero{position:sticky;top:24px;align-self:start}
+.hero{position:sticky;top:calc(var(--hh) + 16px);align-self:start}
 h1{font-size:44px;line-height:1.1;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}
 .sub{color:var(--mute);font-size:14px;line-height:1.7;margin:0 0 26px;max-width:34ch}
 .search{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:999px;box-shadow:var(--inset);padding:6px 8px 6px 20px}
@@ -320,7 +342,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 .err{color:#c2452b;font-size:13px;line-height:1.6;min-height:22px;margin:10px 4px 0}
 .ver{margin-top:28px;text-align:center;font-size:11.5px;color:var(--mute)}
 @media(prefers-color-scheme:dark){#gate{background:rgba(36,27,21,.65)}.err{color:#ff9a7a}}
-@media(max-width:860px){.shell{padding:20px 18px 30px;border-radius:32px}main{grid-template-columns:1fr;gap:28px}.hero{position:static}h1{font-size:34px}nav{margin-left:0;width:100%}.paper{padding:26px 22px}.paper h2{font-size:32px}dialog{padding:26px 20px}}
+@media(max-width:860px){.shell{padding:20px 18px 30px;border-radius:32px}main{grid-template-columns:1fr;gap:28px}.hero{position:static}header{margin:-20px -18px 0;padding:12px 18px;gap:10px}header.stuck .logo{display:none}h1{font-size:34px}nav{margin-left:0;width:100%}.paper{padding:26px 22px}.paper h2{font-size:32px}dialog{padding:26px 20px}}
 @media(max-width:860px){
   .toast{bottom:96px}
   main{gap:14px}
@@ -328,7 +350,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
   .hero h1,.hero .sub{margin:0}
   .hero .btn{margin-top:0;justify-self:start}
   .stat{margin-top:0}
-  .search{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:30;box-shadow:var(--inset),0 12px 24px -10px var(--sh)}
+  .search{position:sticky;top:calc(var(--hh) + 8px);z-index:30;box-shadow:var(--inset),0 12px 24px -10px var(--sh)}
   .btn:not(.ghost):not(.danger),.mini.go,nav button[aria-selected=true],.tabs button[aria-selected=true],.seg button.on,.vchip.on,.pen:not(.sh){background:linear-gradient(135deg,#cf4b14,#b23a0a);color:#fff}
   :root{--o3:#c2410c}
 }
@@ -363,6 +385,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
       <div class="search"><input id="q" type="search" autocomplete="off" aria-label="搜尋"><button type="button" class="qx" id="qx" aria-label="清除搜尋" title="清除搜尋（Esc）" hidden>✕</button><span id="cnt" style="font-size:12px;color:var(--mute);padding-right:12px"></span></div>
       <p class="kbhint">Enter 複製／開啟第一筆 ・ 1 2 3 切換模式 ・ / 搜尋</p>
       <button class="btn" id="addBtn"></button>
+      <button class="btn ghost" id="lexBtn" data-open="https://mixpanel.com/project/4020883/view/4516989/app/lexicon/transformations/events?eventStatus=Visible&eventStatus=Visible%2C+Merged&eventStatus=Filtered&activity=firedAndQueried&activity=firedNotQueried" data-ref="Mixpanel Lexicon" hidden>開啟 Mixpanel Lexicon ↗</button>
       <div class="stat"><span class="dot off" id="dot"></span><span id="stat"></span></div>
     </section>
     <section class="list" id="list" aria-live="polite"></section>
@@ -382,7 +405,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.7.9';
+const VERSION = 'v1.8.0';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -775,7 +798,7 @@ function evGroups(){
   (data.events||[]).forEach(r => { const o = g[r.event] ||= {name:r.event, head:null, subs:[]}; if(r.sub) o.subs.push(r); else o.head ||= r; });
   return g;
 }
-const erow = (g, q='') => `<button class="erow" data-ev="${esc(g.name)}"><b>${hl(g.name, q)}</b> ｜ ${hl(g.head?.info||'', q)}</button>`;
+const erow = (g, q='') => `<button class="erow" data-ev="${esc(g.name)}"><b>${hl(g.name, q)}</b> ｜ ${hl(g.head?.info||'', q)}${g.head?.type ? `<span class="kbadge ${kindCls(EV_TYPES, g.head.type)}">${esc(g.head.type)}</span>` : ''}</button>`;
 const notFound = (what, extra = '') => `<div class="empty">詞典中暫無此內容，點<button class="linkbtn" data-new>＋新增 ${what}</button>嗎？</div>${extra}`;
 const bgrams = t => { const s = String(t || '').toLowerCase().replace(/\s+/g, ''), m = new Map(); for(let i = 0; i < s.length - 1; i++){ const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return {s, m, n:Math.max(s.length - 1, 0)}; };
 const dice = (a, b) => { if(!a.s || !b.s) return 0; if(!a.n || !b.n) return (a.s.includes(b.s) || b.s.includes(a.s)) ? .5 : 0; let i = 0; a.m.forEach((c, g) => { if(b.m.has(g)) i += Math.min(c, b.m.get(g)); }); return 2 * i / (a.n + b.n); };
@@ -979,7 +1002,7 @@ function editFixDate(id){   // 長按綠色「已修復」：修改結案日期
       return false;
     } });
 }
-const LP_SEL = '.vchip,.st.done[data-fix]', lpOpen = b => b.dataset.ver ? editVerDate(b.dataset.ver) : editFixDate(b.dataset.fix);
+const LP_SEL = '.vchip,.st.done[data-fix],.kind', lpOpen = b => b.dataset.kind ? (b.dataset.lp = '1', openKindMenu(b), delete b.dataset.lp) : b.dataset.ver ? editVerDate(b.dataset.ver) : editFixDate(b.dataset.fix);
 function editVerDate(id){   // 長按日期按鈕：只改這個版本的顯示日期
   const row = data.threads.find(x => x.id === id); if(!row) return;
   form({ title:'修改版本日期｜' + cut(row.title, 24), cols:[['date', '此版本的日期', 'date']], v:{date: verDate(row)},
@@ -1032,11 +1055,51 @@ async function toggleClose(id){   // 結案／取消結案：改關鍵字，底�
 }
 
 /* ---------- 畫面 ---------- */
+/* ---------- 分類：TAG（功能性／標示性）與 Event（Event／Profile） ---------- */
+const TAG_KINDS = [['功能性','f'], ['標示性','m']], EV_TYPES = [['Event','ev'], ['Profile','pf']];
+function kindsOf(x){ try{ const o = JSON.parse(x.kinds || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(_){ return {}; } }
+const kindCls = (list, v) => (list.find(([n]) => n === v) || [])[1];
+function pruneKinds(kinds, tags){ const keep = new Set(tags.map(t => tkey(t))), o = {}; Object.entries(kinds || {}).forEach(([k, v]) => { if(keep.has(k) && v) o[k] = v; }); return Object.keys(o).length ? JSON.stringify(o) : ''; }
+function mergeKinds(rows, tags){ const all = {}; rows.slice().reverse().forEach(r => Object.assign(all, kindsOf(r))); return pruneKinds(all, tags); }
+const kindBtn = (x, t) => { const v = kindsOf(x)[tkey(t)], c = kindCls(TAG_KINDS, v);
+  return `<button type="button" class="kind ${c || 'u'}" data-kind="tags" data-id="${esc(x.id)}" data-key="${esc(tkey(t))}" data-cur="${esc(v || '')}" title="${v ? '長按可修改分類' : '點一下選擇分類'}">${esc(v || '未分類')}</button>`; };
+const typeBtn = g => { const v = g.head?.type || '', c = kindCls(EV_TYPES, v);
+  return `<button type="button" class="kind ${c || 'u'}" data-kind="events" data-id="${esc(g.name)}" data-cur="${esc(v)}" title="${v ? '長按可修改分類' : '點一下選擇分類'}">${esc(v || '未分類')}</button>`; };
+function closeKindMenu(){ document.querySelectorAll('.kmenu').forEach(m => m.remove()); }
+function openKindMenu(b){   // 小選單：選分類／取消分類
+  closeKindMenu();
+  const kind = b.dataset.kind, cur = b.dataset.cur || '', list = kind === 'tags' ? TAG_KINDS : EV_TYPES, m = document.createElement('div');
+  m.className = 'kmenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = list.map(([n]) => `<button type="button" role="menuitem" data-v="${n}" class="${n === cur ? 'on' : ''}">${n}</button>`).join('') + (cur ? '<div class="sep"></div><button type="button" role="menuitem" data-v="">取消分類</button>' : '');
+  document.body.appendChild(m);
+  const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  m.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  m.querySelectorAll('button').forEach(o => o.onclick = e => { e.stopPropagation(); closeKindMenu(); if(o.dataset.v !== cur) applyKind(b.dataset, o.dataset.v); });
+  const f = m.querySelector('button'); if(f) f.focus({preventScroll:true});
+  navigator.vibrate && b.dataset.lp && navigator.vibrate(12);
+}
+async function applyKind(d, v){
+  if(d.kind === 'tags'){
+    const row = data.tags.find(x => x.id === d.id); if(!row) return;
+    const k = kindsOf(row); if(v) k[d.key] = v; else delete k[d.key];
+    const kinds = Object.keys(k).length ? JSON.stringify(k) : '';
+    if(await write('update', 'tags', {...row, kinds})){ toast(v ? '已標記為「' + v + '」' : '已取消分類'); logS('tags', v ? '標記' + v : '取消分類', d.key); }
+  }else{
+    const g = evGroups()[d.id]; if(!g) return;
+    const ok = g.head ? await write('update', 'events', {...g.head, type:v}) : await write('add', 'events', {event:d.id, sub:'', info:'', keywords:'', type:v});
+    if(ok){ toast(v ? '已標記為「' + v + '」' : '已取消分類'); logS('events', v ? '標記' + v : '取消分類', d.id); }
+  }
+}
+document.addEventListener('pointerdown', e => { if(!e.target.closest('.kmenu') && !e.target.closest('.kind')) closeKindMenu(); }, true);
+window.addEventListener('scroll', closeKindMenu, {passive:true});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeKindMenu(); }, true);
+
 function paintChrome(){
   const m = MODES[mode];
   $('#nav').innerHTML = Object.entries(MODES).map(([k,v])=>`<button role="tab" data-m="${k}" aria-selected="${k===mode}">${v.nav}</button>`).join('');
   $('#title').textContent = m.title; $('#desc').textContent = m.desc;
-  $('#q').placeholder = m.ph; $('#addBtn').textContent = '＋ ' + m.add;
+  $('#q').placeholder = m.ph; $('#addBtn').textContent = '＋ ' + m.add; $('#lexBtn').hidden = mode !== 'events';
 }
 function render(){
   $('#qx').hidden = !$('#q').value;
@@ -1063,9 +1126,9 @@ function render(){
       const reply = x.related ? buildReply(x.related, vars, x.id) : '';
       const unfilled = x.related ? [...new Set([...x.related.matchAll(/<([^<>\n]+)>/g)].map(m => m[1].trim()).filter(nm => !vars[vname(nm)]))] : [];
       return `<article class="card" data-cid="${esc(x.id)}">
-      <div class="chips">${split(x.tag).map(t => hitSet.has(t)
+      <div class="chips">${split(x.tag).map(t => '<span class="tg">' + (hitSet.has(t)
         ? `<button class="chip hit" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="符合此變數格式，點擊複製格式">${esc(t)}</button>`
-        : `<button class="chip" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="複製 TAG">${hl(t, q)}</button>`).join('')}</div>
+        : `<button class="chip" data-copy="${esc(t)}" data-act="複製TAG" data-ref="${esc(t)}" title="複製 TAG">${hl(t, q)}</button>`) + kindBtn(x, t) + '</span>').join('')}</div>
       ${hs.map(varLine).join('')}
       <p class="mean">${hl(x.translation, q)}</p>
       ${x.related ? `<div class="reply">${fillReply(x.related, vars, q, x.id)}</div>` : ''}
@@ -1084,6 +1147,7 @@ function render(){
       html = `<div class="row" style="margin:0"><button class="mini" data-back>← 返回列表</button><button class="mini" data-share="events" data-key="${esc(o.name)}">複製分享連結</button></div>
       <article class="paper">
         <h2 data-copy="${esc(o.name)}" data-act="複製Event名稱" data-ref="${esc(o.name)}" title="點擊複製">${esc(o.name)}</h2>
+        <div style="margin:2px 0 10px">${typeBtn(o)}</div>
         <div class="kw"><span>${o.head?.category ? esc(o.head.category) + ' • ' : ''}${esc(split(o.head?.keywords).join(', ') || '尚無關鍵字')}</span><button class="mini sm" data-addkw="${esc(o.name)}">＋新增關鍵字</button></div>
         <hr>
         ${o.head?.info ? `<div class="line">說明｜${esc(o.head.info)}</div>` : ''}
@@ -1319,7 +1383,7 @@ function tagMerge({conf, cur, back}){
       const bad = conflicts(o.newtag, ids);
       if(bad.length){ toast('「' + sharedTags(o.newtag, bad).join('、') + '」已存在於另一筆資料，請先移除再儲存'); return false; }
       const tags = uniqTags(o.tag + ',' + o.newtag);
-      if(await mergeWrite({...base, tag:tags, translation:o.translation, related:o.related}, others.map(x => x.id))){ toast('已合併'); logS('tags', '合併', tags); return true; }
+      if(await mergeWrite({...base, tag:tags, translation:o.translation, related:o.related, kinds:mergeKinds(conf, split(tags))}, others.map(x => x.id))){ toast('已合併'); logS('tags', '合併', tags); return true; }
       return false;
     },
     after: f => { paintChips(f.querySelector('#chipbox'), split(existing), false); wireTagInput(f, {id:'newtag', exclude:() => ids}); } });
@@ -1339,7 +1403,7 @@ function tagEdit(row0){
     onSave: async o => {
       const tags = uniqTags(o.tag + ',' + o.newtag), bad = conflicts(tags, [st.row.id]);
       if(bad.length){ toast('「' + sharedTags(tags, bad).join('、') + '」已存在於另一筆資料，請先合併或移除'); return false; }
-      if(await write('update', 'tags', {...st.row, tag:tags, translation:o.translation, related:o.related})){ toast('已儲存'); logS('tags', '編輯', tags); return true; }
+      if(await write('update', 'tags', {...st.row, tag:tags, translation:o.translation, related:o.related, kinds:pruneKinds(kindsOf(st.row), split(tags))})){ toast('已儲存'); logS('tags', '編輯', tags); return true; }
       return false;
     },
     after: f => {
@@ -1654,13 +1718,14 @@ function toggleBody(wrap){
 document.addEventListener('click', e => {
   const bd = e.target.closest('.body');   // 點內文文字 = 按右側 ▾；點連結或正在選取文字時不觸發
   if(bd && !e.target.closest('a') && !String(getSelection()).length){ toggleBody(bd.parentElement); return; }
-  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more],[data-ver],[data-closeth]');
+  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more],[data-ver],[data-closeth],[data-kind]');
   if(!t) return;
   const d = t.dataset;
   if(d.m){ lim = BASE; mode=d.m; selEvent=null; shareFocus=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
   else if(d.share){ copy(shareLink(d.share, d.key), '已複製分享連結，同事點開就會定位到這張卡片'); logS(d.share, '複製分享連結', d.key); }
   else if(d.thf){ thFilter = d.thf; shareFocus = null; lim = BASE; render(); }
   else if(d.more !== undefined) loadMore();
+  else if(d.kind){ if(d.cur) toast('長按可修改分類'); else openKindMenu(t); }
   else if(d.closeth) toggleClose(d.closeth);
   else if(d.ver){   // 切換版本：只更新這張卡片，不影響其他卡片的展開狀態
     const g = thGroups(data.threads).find(gg => gg.key === d.gk), x = g && g.rows.find(r => r.x.id === d.ver)?.x, card = t.closest('article.card');
@@ -1779,6 +1844,12 @@ function initGate(){
 }
 const syncLock = () => document.documentElement.classList.toggle('lock', !!document.querySelector('dialog[open]'));   // 有視窗開著：鎖住背景頁面
 new MutationObserver(syncLock).observe(document.body, {subtree:true, attributes:true, attributeFilter:['open']});
+(() => {   // 固定功能列：把實際高度寫進 --hh，讓搜尋框／左側欄固定在它下方；捲動後加陰影
+  const hd = document.querySelector('header'); if(!hd) return;
+  const fit = () => document.documentElement.style.setProperty('--hh', hd.offsetHeight + 'px');
+  if(window.ResizeObserver) new ResizeObserver(fit).observe(hd); window.addEventListener('resize', fit); fit();
+  window.addEventListener('scroll', () => { hd.classList.toggle('stuck', window.scrollY > 24); fit(); }, {passive:true});
+})();
 $('#ver').textContent = APP + ' ' + VERSION;
 console.info(APP, VERSION);
 paintChrome(); render(); initGate();
