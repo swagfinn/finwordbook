@@ -2,6 +2,13 @@
 <!--
   CS客服部門通用詞典  v1.1.0（2026-11-27）
   更新紀錄
+  v1.8.2
+   - 修正：同標題的 Slack 新增版本時，網址和同一張卡片的其他版本不再被當成「已有相同的連結網址」；現在會正確提示「更新原有內容」或「新增為新版本」
+   - 重複提示會一併顯示對方的連結（頻道＋留言代碼），方便比對兩個網址是否真的相同
+  v1.8.1
+   - 分享連結：打開後在頁面上方顯示固定提示列「這是同事分享給你的 Event／TAG／討論串：名稱」，按「知道了」或切換頁面才會消失
+   - 找不到分享的內容時，不再只閃一下提示：提示列會寫明名稱與可能原因，並自動把名稱放進搜尋框，列出最接近的結果
+   - 更可靠地處理分享連結：登入、載入資料完成後會再依網址重新確認一次，避免被其他動作清掉
   v1.8.0
    - 上方功能列（Logo、模式切換、後台）改為固定在畫面最上方，往下滑也能直接切換模式；搜尋框跟著固定在功能列下方
    - Account Tag：每個 TAG 旁多一顆分類按鈕「功能性／標示性」（未分類顯示灰色「未分類」，點一下選擇）；已分類的長按（電腦按右鍵）可改成另一種或取消分類
@@ -95,7 +102,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="v1.8.0">
+<meta name="app-version" content="v1.8.2">
 <title>CS客服部門通用詞典</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='52' font-size='88' text-anchor='middle' dominant-baseline='central'%3E%F0%9F%8C%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -127,6 +134,10 @@ body.locked .shell{opacity:0;pointer-events:none}
 header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:60;margin:-26px -38px 0;padding:16px 38px;background:var(--panel);transition:box-shadow .2s}
 header.stuck{box-shadow:0 10px 24px -12px var(--sh)}
 :root{--hh:70px}
+.sharebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(245,143,91,.16);border-radius:18px;padding:12px 16px;font-size:13.5px;line-height:1.6;margin-bottom:14px}
+.sharebar.warn{background:rgba(220,60,40,.12)}
+.sharebar b{word-break:break-all}
+.sharebar .mini{margin-left:auto}
 .kind{font:inherit;font-size:11.5px;font-weight:700;border:0;cursor:pointer;border-radius:999px;padding:3px 10px;margin:0 8px 0 -2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;vertical-align:middle}
 .kind.u{color:var(--mute);background:var(--hi);box-shadow:var(--inset)}
 .kind.f{color:#2f6fb3;background:rgba(60,120,200,.14)}
@@ -405,7 +416,7 @@ input.f[readonly]{opacity:.7;cursor:not-allowed}
 
 <script>
 /* ---------- 設定（上傳前請填入 Apps Script /exec 網址） ---------- */
-const VERSION = 'v1.8.0';
+const VERSION = 'v1.8.2';
 const APP = 'CS客服部門通用詞典';
 const OWNER = 'fin.chang@swag.live';   // 需與 Code.gs 的 OWNER 相同
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzkjBuI_kjLcK7kBVCzxzIfxlDGs465NYAKUvSkt6Fk0cXN-TuvOOQjp79BbYsH0Vt2dg/exec';                     // 留空 = 示範模式（資料只存在這台瀏覽器，也不會記錄 logs）
@@ -518,7 +529,7 @@ const shareBtn = (m, id) => `<button class="pen top sh" data-share="${m}" data-k
 const penBtn = (attr, cls='') => `<button class="pen ${cls}" ${attr} aria-label="編輯" title="編輯">${PEN}</button>`;
 const parseHash = () => { const [m, ...r] = location.hash.slice(1).split('/'); let key = ''; try{ key = decodeURIComponent(r.join('/')); }catch{} return {mode: m in MODES ? m : null, key}; };
 const h0 = parseHash();
-let mode = h0.mode || 'tags', shareFocus = h0.key ? {mode, key:h0.key} : null;   // #模式/卡片代號：同事分享的連結
+let mode = h0.mode || 'tags', shareFocus = h0.key ? {mode, key:h0.key} : null, shareBar = null, shareDone = false;   // #模式/卡片代號：同事分享的連結
 const shareLink = (m, key) => location.href.split('#')[0] + '#' + m + '/' + encodeURIComponent(key);
 let data = JSON.parse(ls.get('dict_local2', 'null') || 'null') || JSON.parse(JSON.stringify(SEED));
 data.admins ||= []; data.recent ||= [];
@@ -732,7 +743,9 @@ async function load(){
   }catch(e){ online=false; toast('無法連線 Sheet，顯示上次的快取'); }
   loaded = true; afterLoad();
 }
-function afterLoad(){ $('#setBtn').hidden = !(user && isAdmin()); render(); if($('#adm').open) renderAdm(); }
+function afterLoad(){
+  if(user && loaded && !shareFocus && !shareDone){ const h = parseHash(); if(h.key && h.mode){ if(h.mode !== mode){ mode = h.mode; paintChrome(); } shareFocus = {mode, key:h.key}; } }   // 依網址再確認一次分享連結
+  $('#setBtn').hidden = !(user && isAdmin()); render(); if($('#adm').open) renderAdm(); }
 async function write(op, sheet, row, idx, extra){
   if(sheet === 'threads' && op !== 'delete' && op !== 'restore' && !row.date) row.date = verDate(row) || todayStr();   // 舊資料第一次被改時，先把「原本的日期」固定下來，避免之後日期跟著更新時間跑掉
   if(!GAS_URL){
@@ -969,7 +982,8 @@ const thSel = {};   // 卡片目前選中的版本：群組代號 → 資料 id
 const pickSel = (g, bestId) => { const f = id => id && g.rows.find(r => r.x.id === id); return (f(thSel[g.key]) || f(bestId) || g.rows[0]).x; };
 function threadDup(o, selfId, groupIds = [], urlOnly = false){   // 連結相同一律算重複；標題相同要看情況（Slack 可新增為新版本）
   const nu = norm(o.url), nt = ntitle(o.title);
-  const u = nu && data.threads.find(x => x.id !== selfId && !groupIds.includes(x.id) && norm(x.url) === nu);   // 同一張卡片的其他版本不算連結重複
+  const isSib = x => !!nt && String(o.platform || '').toLowerCase() === 'slack' && isSlack(x) && ntitle(x.title) === nt;   // 同標題的 Slack = 同一張卡片的其他版本
+  const u = nu && data.threads.find(x => x.id !== selfId && !groupIds.includes(x.id) && !isSib(x) && norm(x.url) === nu);   // 同一張卡片的其他版本不算連結重複
   if(u) return {by:'url', row:u};
   if(urlOnly || !nt) return null;
   const same = data.threads.filter(x => x.id !== selfId && !groupIds.includes(x.id) && ntitle(x.title) === nt);
@@ -1108,12 +1122,17 @@ function render(){
   const q = $('#q').value.trim(), el = $('#list'); let html = '', n = '';
   let fk = '';   // 同事分享的卡片：登入並載入資料後才處理
   if(shareFocus && user && loaded && shareFocus.mode === mode && !q){
+    shareDone = true; const what = MODES[mode].what;
     if(mode === 'events'){
       const nm = Object.keys(evGroups()).find(x => x.toLowerCase() === shareFocus.key.toLowerCase());
-      if(nm) selEvent = nm; else toast('找不到這個 Event（可能已被刪除）');
+      if(nm){ selEvent = nm; shareBar = {mode, name:nm}; }
+      else{ shareBar = {mode, name:shareFocus.key, missing:true}; shareFocus = null; $('#q').value = shareBar.name; render(); return; }   // 找不到：名稱放進搜尋框，列出最接近的
       shareFocus = null;
-    }else if((data[mode] || []).some(x => x.id === shareFocus.key)){ fk = shareFocus.key; if(!shareFocus.init){ shareFocus.init = true; if(mode === 'threads') thFilter = 'all'; } }
-    else{ toast('找不到這張卡片（可能已被刪除或下架）'); shareFocus = null; }
+    }else{
+      const row = (data[mode] || []).find(x => x.id === shareFocus.key);
+      if(row){ fk = shareFocus.key; shareBar = {mode, name: mode === 'tags' ? split(row.tag).join(', ') : row.title}; if(!shareFocus.init){ shareFocus.init = true; if(mode === 'threads') thFilter = 'all'; } }
+      else{ shareBar = {mode, name:'', missing:true}; shareFocus = null; }
+    }
   }
   if(mode==='tags'){
     const ts = tagSearch(q); let r = q ? ts.rows : [...data.tags].reverse();   // 沒有搜尋時：最近新增的在最上面
@@ -1185,6 +1204,12 @@ function render(){
       else html = '<div class="empty">還沒有討論串，按左側「新增討論串」建立第一筆。</div>';
     }else if(!q) html = `<p class="note" style="margin:0">${lim > BASE ? '全部討論串（共 ' + totalN + ' 筆）' : (fk ? '分享給你的卡片已置頂；以下是最近新增的討論串' : '最近新增的討論串')}</p>` + html + moreBox(totalN, r.length);
     html = seg + html;
+  }
+  if(shareBar && shareBar.mode === mode){
+    const w = MODES[mode].what;
+    html = (shareBar.missing
+      ? `<div class="sharebar warn" role="alert"><span>找不到同事分享的 ${esc(w)}${shareBar.name ? '「<b>' + esc(shareBar.name) + '</b>」' : ''}，可能已被刪除、下架或改過名稱。${shareBar.name ? '已幫你把名稱放進搜尋框，下面是最接近的結果。' : ''}</span><button class="mini sm" data-sbclose>知道了</button></div>`
+      : `<div class="sharebar" role="status"><span>🔗 這是同事分享給你的 ${esc(w)}：<b>${esc(shareBar.name)}</b></span><button class="mini sm" data-sbclose>知道了</button></div>`) + html;
   }
   $('#cnt').textContent = n;
   el.innerHTML = html;
@@ -1550,7 +1575,7 @@ function wireThread(f, st){
     const cur = {title:title.value, url:url.value, platform:plat.value}, dup = threadDup(cur, st.target?.id, st.gids || [], !!st.version);
     if(!dup){ box.innerHTML = ''; return; }
     const by = dup.by === 'url' ? '連結網址' : '標題', d = dup.row, canVer = !st.target && !st.version && dup.by === 'title' && dup.versionable;
-    box.innerHTML = `<div class="dup hint" role="alert"><h4>已有相同的${by}${dup.by === 'title' && dup.count > 1 ? `（${dup.count} 個版本）` : ''}</h4><div class="it"><b>${esc(d.title)}</b><br>${esc(d.platform)}｜${esc(d.mention)}｜${esc(verDate(d))}｜${esc(cut(cleanEmoji(d.note || ''), 60))}</div>` +
+    box.innerHTML = `<div class="dup hint" role="alert"><h4>已有相同的${by}${dup.by === 'title' && dup.count > 1 ? `（${dup.count} 個版本）` : ''}</h4><div class="it"><b>${esc(d.title)}</b><br>${esc(d.platform)}｜${esc(d.mention)}｜${esc(verDate(d))}｜${esc(cut(cleanEmoji(d.note || ''), 60))}${d.url ? `<br><span title="${esc(d.url)}">連結：${esc(urlShort(d.url))}</span>` : ''}</div>` +
       (st.target || st.version ? '<p class="note">這會和另一筆既有討論串重複，請修改連結。</p>'
         : `<div class="row"><button class="mini go" type="button" data-x="upd">更新原有內容</button>${canVer ? '<button class="mini" type="button" data-x="ver">新增為新版本</button>' : ''}</div>${canVer ? '<p class="note">「更新原有內容」會覆蓋最新版本；「新增為新版本」會保留舊版本，並在卡片上多一顆日期按鈕。</p>' : ''}`) + '</div>';
     const bu = box.querySelector('[data-x="upd"]'), bv = box.querySelector('[data-x="ver"]');
@@ -1718,13 +1743,14 @@ function toggleBody(wrap){
 document.addEventListener('click', e => {
   const bd = e.target.closest('.body');   // 點內文文字 = 按右側 ▾；點連結或正在選取文字時不觸發
   if(bd && !e.target.closest('a') && !String(getSelection()).length){ toggleBody(bd.parentElement); return; }
-  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more],[data-ver],[data-closeth],[data-kind]');
+  const t = e.target.closest('[data-m],[data-copy],[data-edit],[data-ev],[data-back],[data-addsub],[data-addkw],[data-addkwth],[data-toggle],[data-new],[data-close],[data-at],[data-aedit],[data-refresh],[data-padd],[data-pdel],[data-merge],[data-dedit],[data-collapse],[data-open],[data-share],[data-thf],[data-sugg],[data-en],[data-more],[data-ver],[data-closeth],[data-kind],[data-sbclose]');
   if(!t) return;
   const d = t.dataset;
-  if(d.m){ lim = BASE; mode=d.m; selEvent=null; shareFocus=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
+  if(d.m){ lim = BASE; mode=d.m; selEvent=null; shareFocus=null; shareBar=null; location.hash=mode; $('#q').value=''; paintChrome(); render(); }
   else if(d.share){ copy(shareLink(d.share, d.key), '已複製分享連結，同事點開就會定位到這張卡片'); logS(d.share, '複製分享連結', d.key); }
   else if(d.thf){ thFilter = d.thf; shareFocus = null; lim = BASE; render(); }
   else if(d.more !== undefined) loadMore();
+  else if(d.sbclose !== undefined){ shareBar = null; shareFocus = null; render(); }
   else if(d.kind){ if(d.cur) toast('長按可修改分類'); else openKindMenu(t); }
   else if(d.closeth) toggleClose(d.closeth);
   else if(d.ver){   // 切換版本：只更新這張卡片，不影響其他卡片的展開狀態
@@ -1742,7 +1768,7 @@ document.addEventListener('click', e => {
   else if(d.copy !== undefined){ if(d.copy){ copy(d.copy, d.msg).then(ok => ok && flashCopied(t)); logAct(d.act, d.ref); } }
   else if(d.edit) openEdit(mode, d.edit);
   else if(d.ev) openEvent(d.ev);
-  else if(d.back !== undefined){ selEvent=null; render(); }
+  else if(d.back !== undefined){ selEvent=null; shareBar=null; render(); }
   else if(d.addsub) addSub(d.addsub);
   else if(d.addkw) addKwEvent(d.addkw);
   else if(d.addkwth) addKwThread(d.addkwth);
@@ -1761,10 +1787,10 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if(e.target.id === 'admQ') fillTbl(); });
 document.addEventListener('change', e => { if(e.target.id === 'admSheet'){ admSheet = e.target.value; fillTbl(); } });
 let sTimer;
-$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; lim = BASE; Object.keys(thSel).forEach(k => delete thSel[k]); render(); clearTimeout(sTimer); const v = $('#q').value.trim();
+$('#q').addEventListener('input', () => { selEvent = null; shareFocus = null; shareBar = null; lim = BASE; Object.keys(thSel).forEach(k => delete thSel[k]); render(); clearTimeout(sTimer); const v = $('#q').value.trim();
   if(LOG_SEARCH && v.length >= 2) sTimer = setTimeout(() => logAct('搜尋', v), 1500); });
 $('#addBtn').onclick = () => openNew('');
-const clearQ = () => { lim = BASE; $('#q').value = ''; selEvent = null; render(); $('#q').focus(); };
+const clearQ = () => { lim = BASE; $('#q').value = ''; selEvent = null; shareBar = null; render(); $('#q').focus(); };
 $('#qx').onclick = clearQ;
 $('#q').addEventListener('keydown', e => {
   if(e.key === 'Escape' && $('#q').value){ e.preventDefault(); clearQ(); }
@@ -1810,7 +1836,7 @@ window.addEventListener('hashchange', () => {
   const h = parseHash(); if(!h.mode) return;
   if(h.mode === mode && !h.key && !shareFocus) return;
   if(h.mode !== mode){ lim = BASE; mode = h.mode; selEvent = null; paintChrome(); }
-  shareFocus = h.key ? {mode, key:h.key} : null; render();
+  shareBar = null; shareDone = false; shareFocus = h.key ? {mode, key:h.key} : null; render();
 });
 
 /* ---------- 信箱驗證 ---------- */
